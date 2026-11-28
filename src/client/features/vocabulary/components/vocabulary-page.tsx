@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { BookOpen, CheckCircle2, GraduationCap, Library } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { VocabularyList } from "./vocabulary-list";
@@ -89,7 +89,10 @@ export function VocabularyPageClient() {
   const [statusFilter, setStatusFilter] = useState<VocabularyStatus | "ALL">(
     "ALL",
   );
-  const [activeTab, setActiveTab] = useState<ViewTab>("words");
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<ViewTab>(
+    searchParams.get("tab") === "sets" ? "sets" : "words",
+  );
   const [openSetId, setOpenSetId] = useState<string | null>(null);
   const [deckAction, setDeckAction] = useState<DeckAction | null>(null);
 

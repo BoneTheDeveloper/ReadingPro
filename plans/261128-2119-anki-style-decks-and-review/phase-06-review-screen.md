@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Phase 6: Review screen"
-status: pending
+status: completed
 priority: P2
 effort: "6h"
 dependencies: [2]
