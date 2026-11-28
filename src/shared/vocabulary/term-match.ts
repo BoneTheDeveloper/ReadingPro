@@ -3,14 +3,29 @@
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The word and its regular -s, -ed and -ing spellings; irregular forms are not covered. */
+/**
+ * The word and its regular -s, -ed and -ing spellings; irregular forms are not
+ * covered. Each ending is added only where English spells it that way, so "car"
+ * does not match "card", nor "an" "and".
+ */
 function wordForms(word: string): string[] {
-  const forms = [word, `${word}s`, `${word}es`, `${word}ed`, `${word}d`, `${word}ing`];
-  if (/e$/i.test(word)) forms.push(`${word.slice(0, -1)}ing`); // make → making
+  const forms = [word];
+  const sibilant = /(?:[sxzo]|ch|sh)$/i.test(word);
+  forms.push(sibilant ? `${word}es` : `${word}s`);
+  // One- and two-letter words ("an", "us", "go") take no -ed or -ing but "going".
+  if (word.length <= 2) {
+    if (/o$/i.test(word)) forms.push(`${word}ing`);
+  } else if (/e$/i.test(word)) {
+    forms.push(`${word}d`, `${word}ing`, `${word.slice(0, -1)}ing`); // make → making, see → seeing
+  } else if (/^[^aeiou]*[aeiou][^aeiouwxy]$/i.test(word)) {
+    forms.push(`${word}${word.at(-1)}ed`, `${word}${word.at(-1)}ing`); // stop → stopped, never "stoped"
+  } else {
+    forms.push(`${word}ed`, `${word}ing`);
+    // Longer words may or may not double: visit → visited, begin → beginning.
+    if (/[^aeiou][aeiou][^aeiouwxy]$/i.test(word)) forms.push(`${word}${word.at(-1)}ed`, `${word}${word.at(-1)}ing`);
+  }
   if (/[^aeiou]y$/i.test(word)) forms.push(`${word.slice(0, -1)}ies`, `${word.slice(0, -1)}ied`); // study → studies
   if (/ie$/i.test(word)) forms.push(`${word.slice(0, -2)}ying`); // lie → lying
-  // stop → stopped, run → running
-  if (/[^aeiou][aeiou][^aeiouwxy]$/i.test(word)) forms.push(`${word}${word.at(-1)}ed`, `${word}${word.at(-1)}ing`);
   // Longest first, so the whole inflected word is taken.
   return forms.sort((a, b) => b.length - a.length);
 }

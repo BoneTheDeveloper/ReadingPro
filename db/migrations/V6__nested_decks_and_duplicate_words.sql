@@ -5,6 +5,23 @@ CREATE INDEX "VocabularySet_parentId_idx" ON "VocabularySet"("parentId");
 
 -- Names are unique among siblings, like Anki's "Parent::Child".
 DROP INDEX "VocabularySet_userId_name_key";
+
+-- "::" now separates the names of a path, so an existing name cannot hold it,
+-- nor a colon at either end. A rewritten name that is taken gets part of its id.
+WITH cleaned AS (
+  SELECT "id", "userId", "name",
+         COALESCE(NULLIF(btrim(regexp_replace("name", ':{2,}', ' - ', 'g'), ': '), ''), 'Bộ') AS "clean"
+  FROM "VocabularySet"
+), ranked AS (
+  SELECT "id", "name", "clean",
+         row_number() OVER (PARTITION BY "userId", "clean" ORDER BY ("name" = "clean") DESC, "id") AS "position"
+  FROM cleaned
+)
+UPDATE "VocabularySet" s
+SET "name" = CASE WHEN r."position" = 1 THEN left(r."clean", 60)
+                  ELSE left(r."clean", 51) || ' ' || left(r."id"::text, 8) END
+FROM ranked r
+WHERE s."id" = r."id" AND r."name" <> r."clean";
 -- NULLS NOT DISTINCT so root names collide too, and the index stays a plain
 -- column target usable by ON CONFLICT.
 CREATE UNIQUE INDEX "VocabularySet_userId_parentId_name_key"

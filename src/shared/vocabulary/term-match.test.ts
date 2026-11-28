@@ -26,6 +26,21 @@ describe("findTerm", () => {
     expect(found("Nothing here.", "delay")).toBeNull();
   });
 
+  it("does not take another word that merely starts like the term", () => {
+    const lookalikes = [
+      ["and", "an"], ["card", "car"], ["wind", "win"], ["planes", "plan"], ["notes", "not"], ["used", "us"], ["cared", "car"],
+    ];
+    for (const [word, term] of lookalikes) expect(found(`A ${word} here.`, term)).toBeNull();
+  });
+
+  it("keeps the endings those shapes do take", () => {
+    expect(found("She goes home.", "go")).toBe("goes");
+    expect(found("It was planned.", "plan")).toBe("planned");
+    expect(found("They visited us.", "visit")).toBe("visited");
+    expect(found("Two boxes.", "box")).toBe("boxes");
+    expect(found("We liked it.", "like")).toBe("liked");
+  });
+
   it("finds a phrase with an inflected word", () => {
     expect(found("She looks  after him.", "look after")).toBe("looks  after");
     expect(found("Look at it after lunch.", "look after")).toBeNull();

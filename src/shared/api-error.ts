@@ -30,6 +30,7 @@ export const ERROR_REASONS = {
   "vocabulary_set.name_taken": { status: 409, code: ERROR_CODES.CONFLICT },
   "vocabulary_set.default_protected": { status: 409, code: ERROR_CODES.CONFLICT },
   "vocabulary_set.cycle": { status: 409, code: ERROR_CODES.CONFLICT },
+  "vocabulary_set.too_deep": { status: 422, code: ERROR_CODES.VALIDATION },
   "plan.pro_required": { status: 403, code: ERROR_CODES.FORBIDDEN },
   "plan.quota_exceeded": { status: 429, code: ERROR_CODES.RATE_LIMITED },
   "payment.order_not_found": { status: 404, code: ERROR_CODES.NOT_FOUND },

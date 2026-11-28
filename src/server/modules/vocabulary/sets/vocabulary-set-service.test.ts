@@ -170,6 +170,24 @@ describe("vocabulary set service", () => {
     expect(moved).toMatchObject({ parentId: null, path: "C" });
   });
 
+  it("nests five levels at most, counting what moves along", async () => {
+    const userId = await newUser();
+    const chain: string[] = [];
+    for (const name of ["1", "2", "3", "4", "5"]) {
+      chain.push((await createVocabularySetForUser(userId, { name, itemIds: [], parentId: chain.at(-1) })).id);
+    }
+    const tooDeep = { reason: "vocabulary_set.too_deep" };
+
+    await expect(
+      createVocabularySetForUser(userId, { name: "6", itemIds: [], parentId: chain[4] }),
+    ).rejects.toMatchObject(tooDeep);
+
+    const pair = await createVocabularySetForUser(userId, { name: "A", itemIds: [] });
+    await createVocabularySetForUser(userId, { name: "B", itemIds: [], parentId: pair.id });
+    await expect(updateVocabularySetForUser(userId, pair.id, { parentId: chain[3] })).rejects.toMatchObject(tooDeep);
+    expect(await updateVocabularySetForUser(userId, pair.id, { parentId: chain[2] })).toMatchObject({ path: "1::2::3::A" });
+  });
+
   it("rejects another user's set as a parent", async () => {
     const [userId, otherId] = [await newUser(), await newUser()];
     const theirs = await createVocabularySetForUser(otherId, { name: "Theirs", itemIds: [] });

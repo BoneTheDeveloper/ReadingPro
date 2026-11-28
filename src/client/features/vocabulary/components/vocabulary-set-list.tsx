@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Link } from "react-router";
-import { ChevronDown, ChevronRight, FolderInput, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderInput, GraduationCap, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
@@ -24,7 +24,10 @@ interface VocabularySetListProps {
 }
 
 const HEAD = "text-[10px] font-bold uppercase tracking-widest text-ink-3";
-const COUNT = "w-20 shrink-0 text-center text-sm font-semibold tabular-nums";
+// Narrower on a phone, where the name must keep its room.
+const COUNT_WIDTH = "w-10 shrink-0 text-center sm:w-20";
+const COUNT = `${COUNT_WIDTH} text-sm font-semibold tabular-nums`;
+const ACTIONS_WIDTH = "w-8 shrink-0 sm:w-32";
 
 /** A count column: coloured when there is something, faded at zero. */
 function Count({ value, color }: { value: number; color: string }) {
@@ -54,12 +57,21 @@ export function VocabularySetList({ sets, loading, onOpenSet, onAction }: Vocabu
       </div>
 
       <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-sm">
-        <div className="flex items-center px-4 py-2.5 bg-panel border-b border-border">
+        <div className="flex items-center px-3 py-2.5 bg-panel border-b border-border sm:px-4">
           <div className={`flex-1 min-w-0 ${HEAD}`}>Bộ từ</div>
-          <div className={`w-20 shrink-0 text-center ${HEAD}`} title="Từ chưa học">Mới</div>
-          <div className={`w-20 shrink-0 text-center ${HEAD}`} title="Đang học và học lại">Đang học</div>
-          <div className={`w-20 shrink-0 text-center ${HEAD}`} title="Thẻ đã học đang đến hạn">Đến hạn</div>
-          <div className="w-32 shrink-0" />
+          {(
+            [
+              ["Mới", "Mới", "Từ chưa học"],
+              ["Đang học", "Học", "Đang học và học lại"],
+              ["Đến hạn", "Hạn", "Thẻ đã học đang đến hạn"],
+            ] as const
+          ).map(([label, short, title]) => (
+            <div key={label} className={`${COUNT_WIDTH} ${HEAD}`} title={title}>
+              <span className="sm:hidden">{short}</span>
+              <span className="hidden sm:inline">{label}</span>
+            </div>
+          ))}
+          <div className={ACTIONS_WIDTH} />
         </div>
 
         {loading ? (
@@ -83,7 +95,7 @@ export function VocabularySetList({ sets, loading, onOpenSet, onAction }: Vocabu
               <div
                 key={set.id}
                 data-testid="deck-row"
-                className="flex items-center px-4 py-2.5 border-b border-border last:border-b-0"
+                className="flex items-center px-3 py-2.5 border-b border-border last:border-b-0 sm:px-4"
               >
                 <div className="flex-1 min-w-0 flex items-center gap-1.5" style={{ paddingLeft: deckDepth(set) * 22 }}>
                   {below.length > 0 ? (
@@ -115,8 +127,8 @@ export function VocabularySetList({ sets, loading, onOpenSet, onAction }: Vocabu
                 <Count value={set.totals.learning + set.totals.relearning} color="text-danger" />
                 <Count value={set.totals.due} color="text-success" />
 
-                <div className="w-32 shrink-0 flex items-center justify-end gap-2">
-                  <Link to={`/review?setId=${set.id}`} className="text-xs font-semibold text-primary hover:underline">
+                <div className={`${ACTIONS_WIDTH} flex items-center justify-end gap-2`}>
+                  <Link to={`/review?setId=${set.id}`} className="hidden text-xs font-semibold text-primary hover:underline sm:inline">
                     Ôn tập
                   </Link>
                   <DropdownMenu>
@@ -130,6 +142,13 @@ export function VocabularySetList({ sets, loading, onOpenSet, onAction }: Vocabu
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-[160px]">
+                      {/* The row has no room for this link on a phone. */}
+                      <DropdownMenuItem asChild className="sm:hidden">
+                        <Link to={`/review?setId=${set.id}`}>
+                          <GraduationCap className="size-3.5 text-muted-foreground" />
+                          Ôn tập
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => onAction({ type: "create", parentId: set.id })}>
                         <Plus className="size-3.5 text-muted-foreground" />
                         Thêm bộ con

@@ -81,7 +81,8 @@ export function CreateDeckDialog({ parentId, onClose }: { parentId?: string; onC
             </div>
           )}
 
-          {isPro && (
+          {/* A generated set is always top-level, so not offered once a parent is chosen. */}
+          {isPro && !parent && (
             <div className="flex flex-col gap-2 rounded-xl border border-border px-3 py-2.5">
               <label className="flex items-center gap-2 text-sm font-semibold text-foreground cursor-pointer">
                 <input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
