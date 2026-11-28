@@ -111,6 +111,28 @@ export async function createSet(
   return rows[0];
 }
 
+/** The user's set of this name under `parentId`, made when there is none. */
+export async function findOrCreateSet(
+  userId: string,
+  name: string,
+  parentId: string | null,
+  db: Queryable = pool,
+): Promise<{ id: string; created: boolean }> {
+  const inserted = await db.query<{ id: string }>(
+    `INSERT INTO "VocabularySet" ("userId", "name", "parentId") VALUES ($1, $2, $3)
+     ON CONFLICT ("userId", "parentId", "name") DO NOTHING RETURNING "id"`,
+    [userId, name, parentId],
+  );
+  if (inserted.rows[0]) return { id: inserted.rows[0].id, created: true };
+
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT "id" FROM "VocabularySet"
+     WHERE "userId" = $1 AND "name" = $2 AND "parentId" IS NOT DISTINCT FROM $3::uuid`,
+    [userId, name, parentId],
+  );
+  return { id: rows[0].id, created: false };
+}
+
 /**
  * `undefined` leaves a field unchanged; a null `parentId` moves the set to the
  * top level. Null when the user owns no set with this id. Throws a unique

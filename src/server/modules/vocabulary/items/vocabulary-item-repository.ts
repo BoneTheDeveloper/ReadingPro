@@ -66,6 +66,52 @@ export async function insertVocabularyItem(
   return rows[0];
 }
 
+/**
+ * Inserts many new words at once. Their save times are a millisecond apart in
+ * list order, so new cards are studied in the order given.
+ */
+export async function insertVocabularyItems(
+  userId: string,
+  items: Array<{
+    term: string;
+    translation: string;
+    partofSpeech: PartOfSpeech;
+    contextSentence: string | null;
+    vocabularySetId: string;
+  }>,
+  db: Queryable = pool,
+): Promise<void> {
+  if (items.length === 0) return;
+  await db.query(
+    `INSERT INTO "VocabularyItem" ("userId", "term", "translation", "partofSpeech",
+       "contextSentence", "vocabularySetId", "sourceLanguage", "targetLanguage", "createdAt")
+     SELECT $1, t.term, t.translation, t.pos::"PartOfSpeech", t.sentence, t.set_id, 'en', 'vi',
+            now() - (cardinality($2::text[]) - t.position) * interval '1 millisecond'
+     FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::uuid[])
+          WITH ORDINALITY AS t(term, translation, pos, sentence, set_id, position)`,
+    [
+      userId,
+      items.map((i) => i.term),
+      items.map((i) => i.translation),
+      items.map((i) => i.partofSpeech),
+      items.map((i) => i.contextSentence),
+      items.map((i) => i.vocabularySetId),
+    ],
+  );
+}
+
+/** Every term and translation the user has saved. */
+export async function listTermTranslationPairs(
+  userId: string,
+  db: Queryable = pool,
+): Promise<{ term: string; translation: string }[]> {
+  const { rows } = await db.query<{ term: string; translation: string }>(
+    `SELECT "term", "translation" FROM "VocabularyItem" WHERE "userId" = $1`,
+    [userId],
+  );
+  return rows;
+}
+
 /** The user's words with this term and translation, oldest saved first. */
 export async function findItemsByTermAndTranslation(
   userId: string,

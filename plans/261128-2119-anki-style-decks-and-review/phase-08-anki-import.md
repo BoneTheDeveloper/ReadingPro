@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "Phase 8: Import in the export format"
-status: pending
+status: completed
 priority: P2
 effort: "6h"
 dependencies: [2, 3, 5]

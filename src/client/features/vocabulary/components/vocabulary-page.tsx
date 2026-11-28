@@ -10,6 +10,7 @@ import { VocabularySetList } from "./vocabulary-set-list";
 import { VocabularyFormDialog } from "./vocabulary-form-dialog";
 import { VocabularySetDialog } from "./vocabulary-set-dialog";
 import { DeckActionDialog, type DeckAction } from "./deck-action-dialog";
+import { ImportDialog } from "./import-dialog";
 import { reviewQueries, vocabularyQueries, vocabularySetQueries } from "../api/queries";
 import {
   useCreateVocabularyMutation,
@@ -95,6 +96,7 @@ export function VocabularyPageClient() {
   );
   const [openSetId, setOpenSetId] = useState<string | null>(null);
   const [deckAction, setDeckAction] = useState<DeckAction | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<VocabularyItem | null>(null);
@@ -284,6 +286,7 @@ export function VocabularyPageClient() {
             }}
             onPageChange={setPage}
             onAddClick={handleAddClick}
+            onImport={() => setImportOpen(true)}
             // The set list supplies the deck of each word, so wait for it.
             onExport={filteredItems.length > 0 && setsQuery.isSuccess ? handleExport : undefined}
             onEdit={handleEdit}
@@ -312,6 +315,8 @@ export function VocabularyPageClient() {
           }}
         />
       )}
+
+      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
 
       {deckAction && <DeckActionDialog action={deckAction} onClose={() => setDeckAction(null)} />}
 

@@ -13,6 +13,8 @@ import {
   VocabularyInputSchema,
   VocabularyUpdateInputSchema,
 } from "@/shared/vocabulary/schema";
+import { VocabularyImportInputSchema } from "@/shared/vocabulary/import-schema";
+import { importVocabularyForUser } from "./vocabulary-import-service";
 import type { AuthEnv } from "@/server/env";
 
 export const vocabularyRoutes = new Hono<AuthEnv>()
@@ -23,6 +25,9 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
   .post("/", validate("json", VocabularyInputSchema), async (c) => {
     const item = await storeVocabularyItemForUser(c.var.user.id, c.req.valid("json"));
     return c.json(item, 201);
+  })
+  .post("/import", validate("json", VocabularyImportInputSchema), async (c) => {
+    return c.json(await importVocabularyForUser(c.var.user.id, c.req.valid("json")));
   })
   .get("/stats", async (c) => {
     return c.json(await listVocabularyStatsForUser(c.var.user.id));

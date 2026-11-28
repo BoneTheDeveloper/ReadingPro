@@ -12,6 +12,7 @@ import {
   type VocabularyItem,
   type VocabularyUpdateInput,
 } from "@/shared/vocabulary/schema";
+import { VocabularyImportResultSchema, type VocabularyImportInput } from "@/shared/vocabulary/import-schema";
 import { vocabularyQueries } from "./queries";
 import { getDuplicates } from "../lib/duplicates";
 import { writeLastDeck } from "../lib/last-deck";
@@ -35,6 +36,20 @@ export function useCreateVocabularyMutation() {
       if (input.vocabularySetId) writeLastDeck(input.vocabularySetId);
       return queryClient.invalidateQueries({ queryKey: vocabularyQueries.all() });
     },
+  });
+}
+
+export function useImportVocabularyMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["vocabulary", "import"] as const,
+    mutationFn: (input: VocabularyImportInput) =>
+      fetchJson("/api/vocabulary/import", VocabularyImportResultSchema, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vocabularyQueries.all() }),
   });
 }
 

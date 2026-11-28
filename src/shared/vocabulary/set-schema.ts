@@ -10,7 +10,7 @@ export const SetNameSchema = z
   .trim()
   .min(1)
   .max(SET_NAME_MAX)
-  .refine((name) => !name.includes(SET_PATH_SEPARATOR), { message: 'Tên bộ không được chứa "::"' });
+  .refine((name) => !name.includes(SET_PATH_SEPARATOR), { message: 'A set name cannot contain "::"' });
 const ItemIdsSchema = z.array(z.string().uuid()).max(200);
 
 /**

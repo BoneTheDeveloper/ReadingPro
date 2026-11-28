@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
+import { errorText } from "@/client/lib/api/error-message";
 import { SET_NAME_MAX, SetNameSchema, type VocabularySet } from "@/shared/vocabulary/set-schema";
 import { vocabularySetQueries } from "../api/queries";
 import {
@@ -109,7 +110,7 @@ function RenameDialog({ set, onClose }: { set: VocabularySet; onClose: () => voi
       />
       {name.trim() && !parsed.success && (
         <p className="text-xs text-danger" role="alert">
-          {parsed.error.issues[0]?.message}
+          {errorText("set.name_has_separator")}
         </p>
       )}
     </Shell>

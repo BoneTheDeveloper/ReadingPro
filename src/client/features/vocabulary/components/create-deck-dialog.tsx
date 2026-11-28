@@ -6,6 +6,7 @@ import { Button } from "@/client/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
+import { errorText } from "@/client/lib/api/error-message";
 import { useIsPro } from "@/client/features/subscription";
 import { GENERATED_SET_MAX_SIZE, SET_NAME_MAX, SetNameSchema } from "@/shared/vocabulary/set-schema";
 import {
@@ -35,7 +36,8 @@ export function CreateDeckDialog({ parentId, onClose }: { parentId?: string; onC
   const pending = create.isPending || generate.isPending;
 
   const parsed = SetNameSchema.safeParse(name);
-  const nameError = name.trim() && !parsed.success ? parsed.error.issues[0]?.message : null;
+  // The input limits the length, so the separator is the one thing a user can get wrong.
+  const nameError = name.trim() && !parsed.success ? errorText("set.name_has_separator") : null;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

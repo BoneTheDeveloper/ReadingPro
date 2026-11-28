@@ -89,7 +89,7 @@ Follow-up: [AI deck generator](../261128-2148-ai-deck-generator/plan.md) replace
 | 5 | [Anki export](phase-05-anki-export.md) | 2h | 2 | completed |
 | 6 | [Review screen](phase-06-review-screen.md) | 6h | 2 | completed |
 | 7 | [Docs and end-to-end check](phase-07-docs-and-verify.md) | 2h | 4, 5, 6, 8 | pending |
-| 8 | [Import in the export format](phase-08-anki-import.md) | 6h | 2, 3, 5 | pending |
+| 8 | [Import in the export format](phase-08-anki-import.md) | 6h | 2, 3, 5 | completed |
 
 Phases 2 and 3 can run in parallel. Phases 5 and 6 can run in parallel once 2 is
 done. Phase 8 follows 5 because the importer must read exactly what the exporter

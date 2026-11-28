@@ -5,8 +5,10 @@ import { PartOfSpeech, VocabularyStatus } from "@/shared/enums";
 const normalizeVocabularyText = (value: string) =>
   value.trim().replace(/\s+/g, " ").toLowerCase();
 
-const TermSchema = z.string().trim().min(1).max(80).transform(normalizeVocabularyText);
-const TranslationSchema = z.string().trim().min(1).max(200).transform(normalizeVocabularyText);
+export const TermSchema = z.string().trim().min(1).max(80).transform(normalizeVocabularyText);
+export const TranslationSchema = z.string().trim().min(1).max(200).transform(normalizeVocabularyText);
+
+export const ContextSentenceSchema = z.string().trim().min(1).max(1000);
 
 export const VocabularyInputSchema = z.object({
   term: TermSchema,
@@ -15,7 +17,7 @@ export const VocabularyInputSchema = z.object({
   targetLanguage: z.literal("vi").default("vi"),
   partofSpeech: z.nativeEnum(PartOfSpeech),
   /* Where the word was met; stored on the first save only. */
-  contextSentence: z.string().trim().min(1).max(1000).optional(),
+  contextSentence: ContextSentenceSchema.optional(),
   passageId: z.string().uuid().optional(),
   /* The set to file the word in; the default set when absent. */
   vocabularySetId: z.string().uuid().optional(),

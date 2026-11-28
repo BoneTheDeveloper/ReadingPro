@@ -1,0 +1,176 @@
+// Reads Anki's text format: what export-anki.ts writes, and Anki's own
+// "Notes in Plain Text" export of Basic notes
+// (https://docs.ankiweb.net/importing/text-files.html). Pure; the server
+// validates the rows again.
+import type { PartOfSpeech } from "@/shared/enums";
+import { VocabularyImportRowSchema, type VocabularyImportRow } from "@/shared/vocabulary/import-schema";
+import { POS_LABEL } from "./part-of-speech";
+
+type ImportSkipReason =
+  | "import.missing_term"
+  | "import.missing_translation"
+  | "import.term_too_long"
+  | "import.translation_too_long"
+  | "import.sentence_too_long"
+  | "import.invalid_deck";
+
+type ParsedImport = {
+  rows: VocabularyImportRow[];
+  skipped: Array<{ line: number; reason: ImportSkipReason }>;
+};
+
+const SEPARATORS: Record<string, string> = {
+  tab: "\t",
+  comma: ",",
+  semicolon: ";",
+  pipe: "|",
+  space: " ",
+  colon: ":",
+};
+
+type Header = {
+  separator?: string;
+  html: boolean;
+  /** 0-based columns that are not note fields. */
+  deckColumn?: number;
+  otherColumns: Set<number>;
+};
+
+/** The `#key:value` lines at the top, and where the data starts. */
+function readHeader(text: string) {
+  const header: Header = { html: false, otherColumns: new Set() };
+  let offset = 0;
+  let line = 1;
+  while (text.startsWith("#", offset)) {
+    const end = text.indexOf("\n", offset);
+    const raw = text.slice(offset + 1, end < 0 ? text.length : end).replace(/\r$/, "");
+    offset = end < 0 ? text.length : end + 1;
+    line++;
+
+    const colon = raw.indexOf(":");
+    if (colon < 0) continue;
+    const key = raw.slice(0, colon).trim().toLowerCase();
+    const value = raw.slice(colon + 1);
+    const column = Number(value.trim()) - 1;
+    if (key === "separator") header.separator = SEPARATORS[value.trim().toLowerCase()] ?? value[0];
+    else if (key === "html") header.html = value.trim().toLowerCase() === "true";
+    else if (key === "deck column" && column >= 0) header.deckColumn = column;
+    else if (["tags column", "guid column", "notetype column"].includes(key) && column >= 0) {
+      header.otherColumns.add(column);
+    }
+  }
+  return { header, offset, line };
+}
+
+function sniffSeparator(text: string): string {
+  const first = text.split("\n", 1)[0];
+  return ["\t", ";", ","].find((separator) => first.includes(separator)) ?? "\t";
+}
+
+/** Splits into records with CSV quoting: a quoted field may hold separators, newlines and "" quotes. */
+function readRecords(text: string, offset: number, startLine: number, separator: string) {
+  const records: Array<{ line: number; fields: string[] }> = [];
+  let fields: string[] = [];
+  let value = "";
+  let quoted = false;
+  let atFieldStart = true;
+  let line = startLine;
+  let recordLine = line;
+
+  const endRecord = () => {
+    fields.push(value);
+    if (fields.some((field) => field.trim())) records.push({ line: recordLine, fields });
+    fields = [];
+    value = "";
+    atFieldStart = true;
+  };
+
+  for (let i = offset; i < text.length; i++) {
+    const char = text[i];
+    if (char === "\n") line++;
+    if (quoted) {
+      if (char !== '"') value += char;
+      else if (text[i + 1] === '"') value += text[++i];
+      else quoted = false;
+    } else if (char === '"' && atFieldStart) {
+      quoted = true;
+      atFieldStart = false;
+    } else if (char === separator) {
+      fields.push(value);
+      value = "";
+      atFieldStart = true;
+    } else if (char === "\n") {
+      endRecord();
+      recordLine = line;
+    } else if (char !== "\r") {
+      value += char;
+      atFieldStart = false;
+    }
+  }
+  endRecord();
+  return records;
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+const decodeEntities = (value: string) =>
+  value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
+    if (!name.startsWith("#")) return ENTITIES[name.toLowerCase()] ?? entity;
+    const code = /^#x/i.test(name) ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
+    return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
+
+// Line-level tags separate words; inline tags such as <b> may sit inside one.
+const stripHtml = (value: string) =>
+  decodeEntities(value.replace(/<\/?(?:br|div|p|li|ul|ol|tr|table|h\d)\b[^>]*>/gi, " ").replace(/<[^>]*>/g, ""))
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** `translation <i>(pos)</i><br><br><small>sentence</small>`, as export-anki.ts writes it. */
+const READINGPRO_BACK = /^([^<]*?)(?: <i>\(([^<()]*)\)<\/i>)?(?:<br><br><small>((?:[^<]|<\/?b>)*)<\/small>)?$/;
+
+const POS_BY_LABEL = new Map(Object.entries(POS_LABEL).map(([pos, label]) => [label, pos as PartOfSpeech]));
+
+function decodeBack(back: string): Pick<VocabularyImportRow, "translation" | "partofSpeech" | "contextSentence"> {
+  const match = READINGPRO_BACK.exec(back);
+  if (!match) return { translation: stripHtml(back), partofSpeech: "OTHER" };
+  const [, translation, label, sentence] = match;
+  return {
+    translation: decodeEntities(translation).trim(),
+    partofSpeech: (label && POS_BY_LABEL.get(label)) || "OTHER",
+    ...(sentence && { contextSentence: decodeEntities(sentence.replace(/<\/?b>/g, "")).trim() }),
+  };
+}
+
+function skipReason(path: PropertyKey | undefined, tooBig: boolean): ImportSkipReason {
+  if (path === "term") return tooBig ? "import.term_too_long" : "import.missing_term";
+  if (path === "translation") return tooBig ? "import.translation_too_long" : "import.missing_translation";
+  if (path === "contextSentence") return "import.sentence_too_long";
+  return "import.invalid_deck";
+}
+
+export function parseAnkiText(input: string): ParsedImport {
+  const text = input.replace(/^﻿/, "");
+  const { header, offset, line } = readHeader(text);
+  const separator = header.separator ?? sniffSeparator(text.slice(offset));
+  const result: ParsedImport = { rows: [], skipped: [] };
+
+  for (const record of readRecords(text, offset, line, separator)) {
+    const [front = "", back = ""] = record.fields.filter(
+      (_, column) => column !== header.deckColumn && !header.otherColumns.has(column),
+    );
+    const deckPath = header.deckColumn === undefined ? "" : (record.fields[header.deckColumn] ?? "").trim();
+    const parsed = VocabularyImportRowSchema.safeParse({
+      term: header.html ? stripHtml(front) : front,
+      ...(header.html ? decodeBack(back) : { translation: back, partofSpeech: "OTHER" }),
+      ...(deckPath && { deckPath }),
+    });
+    if (parsed.success) {
+      result.rows.push(parsed.data);
+    } else {
+      const issue = parsed.error.issues[0];
+      result.skipped.push({ line: record.line, reason: skipReason(issue?.path[0], issue?.code === "too_big") });
+    }
+  }
+  return result;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, MoreVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Download, MoreVertical, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import {
@@ -28,6 +28,7 @@ interface VocabularyListProps {
   onStatusFilterChange: (status: VocabularyStatus | "ALL") => void;
   onPageChange: (page: number) => void;
   onAddClick: () => void;
+  onImport: () => void;
   /** Absent while there is nothing to export. */
   onExport?: () => void;
   onEdit: (item: VocabularyItem) => void;
@@ -60,6 +61,7 @@ export function VocabularyList({
   onStatusFilterChange,
   onPageChange,
   onAddClick,
+  onImport,
   onExport,
   onEdit,
   onDelete,
@@ -97,6 +99,17 @@ export function VocabularyList({
         })}
 
         <div className="flex-1" />
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 text-xs font-semibold gap-1.5 border-border rounded-xl hover:border-primary hover:text-indigo-hover"
+          onClick={onImport}
+          title="Nhập từ file Anki"
+        >
+          <Upload className="size-3.5" />
+          Nhập
+        </Button>
 
         <Button
           variant="outline"
