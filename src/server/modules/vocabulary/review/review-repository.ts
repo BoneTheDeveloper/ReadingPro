@@ -43,31 +43,31 @@ export async function lockCardForUser(
   return rows[0] ?? null;
 }
 
-/** Studied cards due at `now`, oldest due first; all sets when `setId` is null. */
+/** Studied cards due at `now`, oldest due first; all sets when `setIds` is null. */
 export async function listDueCards(
   userId: string,
   now: Date,
-  setId: string | null,
+  setIds: string[] | null,
   db: Queryable = pool,
 ): Promise<CardRow[]> {
   const { rows } = await db.query<CardRow>(
     `${CARD_SELECT}
      WHERE i."userId" = $1 AND i."status" <> 'NEW' AND i."dueAt" <= $2
-       AND ($3::uuid IS NULL OR i."vocabularySetId" = $3)
+       AND ($3::uuid[] IS NULL OR i."vocabularySetId" = ANY($3))
      ORDER BY i."dueAt" ASC`,
-    [userId, now, setId],
+    [userId, now, setIds],
   );
   return rows;
 }
 
 /**
  * First ratings since `since`, counted by the set each word is in now; all
- * sets when `setId` is null.
+ * sets when `setIds` is null.
  */
 export async function countNewCardsIntroducedSince(
   userId: string,
   since: Date,
-  setId: string | null,
+  setIds: string[] | null,
   db: Queryable = pool,
 ): Promise<{ vocabularySetId: string; count: number }[]> {
   const { rows } = await db.query<{ vocabularySetId: string; count: number }>(
@@ -75,9 +75,9 @@ export async function countNewCardsIntroducedSince(
      FROM "ReviewLog" l
      JOIN "VocabularyItem" i ON i."id" = l."vocabularyItemId"
      WHERE l."userId" = $1 AND l."status" = 'NEW' AND l."reviewedAt" >= $2
-       AND ($3::uuid IS NULL OR i."vocabularySetId" = $3)
+       AND ($3::uuid[] IS NULL OR i."vocabularySetId" = ANY($3))
      GROUP BY i."vocabularySetId"`,
-    [userId, since, setId],
+    [userId, since, setIds],
   );
   return rows;
 }

@@ -83,7 +83,7 @@ Follow-up: [AI deck generator](../261128-2148-ai-deck-generator/plan.md) replace
 | # | Phase | Effort | Depends on | Status |
 |---|---|---|---|---|
 | 1 | [Schema migration](phase-01-schema-migration.md) | 2h | — | completed |
-| 2 | [Deck tree API and review scope](phase-02-deck-tree-api.md) | 6h | 1 | pending |
+| 2 | [Deck tree API and review scope](phase-02-deck-tree-api.md) | 6h | 1 | completed |
 | 3 | [Duplicate warning and deck on save](phase-03-duplicates-and-save-target.md) | 4h | 1 | pending |
 | 4 | [Deck tree UI, save forms, list fixes](phase-04-deck-ui-and-list.md) | 8h | 2, 3 | pending |
 | 5 | [Anki export](phase-05-anki-export.md) | 2h | 2 | pending |

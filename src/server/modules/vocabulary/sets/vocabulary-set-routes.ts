@@ -48,8 +48,8 @@ export const vocabularySetRoutes = new Hono<AuthEnv>()
     },
   )
   .delete("/:id", validate("param", VocabularySetIdParamSchema), async (c) => {
-    await deleteVocabularySetForUser(c.var.user.id, c.req.valid("param").id);
-    return c.body(null, 204);
+    const deletedWords = await deleteVocabularySetForUser(c.var.user.id, c.req.valid("param").id);
+    return c.json({ deletedWords });
   })
   .put(
     "/:id/items",

@@ -13,7 +13,11 @@ import {
   schedule,
   startOfDayInTimeZone,
 } from "../fsrs-scheduler";
-import { findSetForUser, listSetsForUser } from "../sets/vocabulary-set-repository";
+import {
+  findSetForUser,
+  listDescendantIds,
+  listSetsForUser,
+} from "../sets/vocabulary-set-repository";
 import {
   countNewCardsIntroducedSince,
   createSession,
@@ -59,26 +63,29 @@ async function requireSetForUser(userId: string, setId: string): Promise<void> {
 }
 
 /**
- * Due cards first (oldest due date first), then new cards. Each set adds new
- * cards up to what is left of its own limit for today, so a review of every set
- * adds up the sets' allowances. "Today" is the user's local day.
+ * Due cards first (oldest due date first), then new cards. Studying a set
+ * includes the sets below it. Each set adds new cards up to what is left of its
+ * own limit for today; a chosen set's limit also caps the total of its subtree,
+ * as in Anki. "Today" is the user's local day.
  */
 export async function listDueCardsForUser(
   userId: string,
   setId?: string,
 ): Promise<ReviewDueResponse> {
-  const set = setId ? await findSetForUser(userId, setId) : null;
-  if (setId && !set) {
+  const selected = setId ? await findSetForUser(userId, setId) : null;
+  if (setId && !selected) {
     throw new AppError("vocabulary_set.not_found", "VocabularySet not found", { id: setId });
   }
-  const sets = set ? [set] : await listSetsForUser(userId);
+  const setIds = selected ? await listDescendantIds(userId, selected.id) : null;
+  const allSets = await listSetsForUser(userId);
+  const sets = setIds ? allSets.filter((set) => setIds.includes(set.id)) : allSets;
   const settings = await loadSettings(userId);
   const now = new Date();
 
   const [due, introducedToday] = await Promise.all([
-    listDueCards(userId, now, setId ?? null),
+    listDueCards(userId, now, setIds),
     // A first rating counts against the set the word is in now.
-    countNewCardsIntroducedSince(userId, startOfDayInTimeZone(now, settings.timezone), setId ?? null),
+    countNewCardsIntroducedSince(userId, startOfDayInTimeZone(now, settings.timezone), setIds),
   ]);
 
   const introducedBySet = new Map(
@@ -92,7 +99,11 @@ export async function listDueCardsForUser(
       return listNewCardsInSet(userId, set.id, allowance);
     }),
   );
-  const fresh = freshBySet.flat().sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  let fresh = freshBySet.flat().sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  if (selected) {
+    const introduced = introducedToday.reduce((sum, row) => sum + row.count, 0);
+    fresh = fresh.slice(0, Math.max(0, selected.dailyNewLimit - introduced));
+  }
 
   return {
     cards: [...due, ...fresh].map((row) => toReviewCard(settings.scheduler, row, now)),

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { fetchJson } from "@/client/lib/api/fetch-json";
 import {
+  VocabularySetDeleteResponseSchema,
   VocabularySetSchema,
   type VocabularySetCreateInput,
   type VocabularySetGenerateInput,
@@ -61,7 +62,7 @@ export function useDeleteVocabularySetMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "sets", "delete"] as const,
     mutationFn: (id: string) =>
-      fetchJson(`/api/vocabulary-set/${id}`, z.void(), { method: "DELETE" }),
+      fetchJson(`/api/vocabulary-set/${id}`, VocabularySetDeleteResponseSchema, { method: "DELETE" }),
     onSuccess: useInvalidateVocabulary(),
   });
 }

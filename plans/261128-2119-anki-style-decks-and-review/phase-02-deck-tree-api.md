@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Phase 2: Deck tree API and review scope"
-status: pending
+status: completed
 priority: P1
 effort: "6h"
 dependencies: [1]
