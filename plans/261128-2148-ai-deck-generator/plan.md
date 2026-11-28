@@ -61,7 +61,7 @@ The user sees a preview and confirms before anything is saved.
 |---|---|---|---|---|
 | 1 | [Schema and contracts](phase-01-schema-and-contracts.md) | 3h | Anki plan 1–3 | completed |
 | 2 | [Generator service](phase-02-generator-service.md) | 8h | 1 | completed |
-| 3 | [Generate dialog with preview](phase-03-generate-dialog.md) | 6h | 2, Anki plan 4 | pending |
+| 3 | [Generate dialog with preview](phase-03-generate-dialog.md) | 6h | 2, Anki plan 4 | completed |
 | 4 | [Docs and verify](phase-04-docs-and-verify.md) | 2h | 3 | pending |
 
 ## Risks

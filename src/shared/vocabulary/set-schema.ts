@@ -74,7 +74,7 @@ export type VocabularySetUpdateInput = z.infer<typeof VocabularySetUpdateInputSc
 
 /* AI deck generator: a preview the user confirms. */
 
-const GENERATED_SET_MAX_SIZE = 50;
+export const GENERATED_SET_MAX_SIZE = 50;
 /** At most five topic groups come back from a preview. */
 const GENERATED_GROUPS_MAX = 5;
 

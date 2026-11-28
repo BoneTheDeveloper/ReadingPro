@@ -40,15 +40,15 @@ const model = vi.mocked(generateObject);
 const answers = (groups: Array<{ name: string; refs: number[]; example?: (ref: number) => string }>) =>
   model.mockResolvedValue({
     object: {
-      groups: groups.map((group) => ({
-        name: group.name,
-        items: group.refs.map((ref) => ({
+      words: groups.flatMap((group) =>
+        group.refs.map((ref) => ({
           ref,
+          group: group.name,
           partofSpeech: "NOUN",
           example: group.example?.(ref) ?? "",
           exampleVi: group.example ? "ví dụ" : "",
         })),
-      })),
+      ),
     },
   } as never);
 

@@ -108,6 +108,9 @@ export function ReviewCard({ card, shownAt, flipped, rating, onFlip, onRate }: R
                 ”
               </p>
             )}
+            {card.contextTranslation && (
+              <p className="-mt-1.5 text-sm text-ink-3 max-w-[52ch]">{card.contextTranslation}</p>
+            )}
             {card.passage && (
               <Link
                 to={`/study?passageId=${card.passage.id}`}

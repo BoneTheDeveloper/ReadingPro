@@ -1,25 +1,29 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
+import { useIsPro } from "@/client/features/subscription";
 import { errorText } from "@/client/lib/api/error-message";
 import { SET_NAME_MAX, SetNameSchema } from "@/shared/vocabulary/set-schema";
 import { useCreateVocabularySetMutation } from "../api/set-mutations";
 import { DeckPicker } from "./deck-picker";
+import { GenerateDeckDialog } from "./generate-deck-dialog";
 
 const LABEL = "text-xs font-semibold text-muted-foreground";
 
-/** Creates an empty set, under an optional parent. */
+/** Creates an empty set, under an optional parent; Pro can switch to the AI generator. */
 export function CreateDeckDialog({ parentId, onClose }: { parentId?: string; onClose: () => void }) {
   const nameId = useId();
   const parentFieldId = useId();
 
   const [name, setName] = useState("");
   const [parent, setParent] = useState(parentId);
+  const [auto, setAuto] = useState(false);
+  const isPro = useIsPro();
 
   const create = useCreateVocabularySetMutation();
   const pending = create.isPending;
@@ -33,6 +37,8 @@ export function CreateDeckDialog({ parentId, onClose }: { parentId?: string; onC
     if (!parsed.success) return;
     create.mutate({ name: parsed.data, parentId: parent }, { onSuccess: onClose });
   };
+
+  if (auto) return <GenerateDeckDialog initialName={name} onClose={onClose} />;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -66,6 +72,15 @@ export function CreateDeckDialog({ parentId, onClose }: { parentId?: string; onC
             </Label>
             <DeckPicker id={parentFieldId} value={parent} onChange={setParent} rootLabel="Không (cấp cao nhất)" />
           </div>
+
+          {/* The generator always makes a top-level parent, so not offered for a subset. */}
+          {isPro && !parent && (
+            <label className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-semibold text-foreground cursor-pointer">
+              <input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
+              <Sparkles className="size-3.5 text-primary" />
+              Tự động
+            </label>
+          )}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-9 rounded-xl">

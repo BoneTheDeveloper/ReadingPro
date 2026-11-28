@@ -11,26 +11,26 @@ const word = (term: string, extra: Partial<SelectedWord> = {}): SelectedWord => 
   ...extra,
 });
 
-const answer = (ref: number, example = "", extra = {}) => ({
+const answer = (ref: number, group: string, example = "") => ({
   ref,
+  group,
   partofSpeech: "VERB" as const,
   example,
   exampleVi: example && "ví dụ",
-  ...extra,
 });
 
 const summary = (groups: ReturnType<typeof normalizeGroups>) =>
   groups.map((g) => [g.name, g.items.map((i) => i.term)]);
 
 describe("buildDeckPrompt", () => {
-  it("sends short refs and says which words have a sentence", () => {
-    const { prompt } = buildDeckPrompt([word("gate"), word("run", { contextSentence: "I run." })], "Travel");
+  it("sends short refs and leaves out an unknown part of speech", () => {
+    const { prompt } = buildDeckPrompt([word("gate"), word("run", { contextSentence: "I run.", partofSpeech: "OTHER" })], "Travel");
 
     expect(JSON.parse(prompt)).toEqual({
       deck: "Travel",
       words: [
-        { ref: 1, term: "gate", meaning: "gate-vi", partofSpeech: "NOUN", hasSentence: false },
-        { ref: 2, term: "run", meaning: "run-vi", partofSpeech: "NOUN", hasSentence: true },
+        { ref: 1, term: "gate", meaning: "gate-vi", partofSpeech: "NOUN" },
+        { ref: 2, term: "run", meaning: "run-vi" },
       ],
     });
   });
@@ -41,7 +41,7 @@ describe("normalizeGroups", () => {
 
   it("keeps every word exactly once whatever refs come back", () => {
     const groups = normalizeGroups(
-      { groups: [{ name: "Airport", items: [answer(1), answer(9), answer(1)] }, { name: "Other", items: [answer(1), answer(2)] }] },
+      { words: [answer(1, "Airport"), answer(9, "Airport"), answer(1, "Airport"), answer(1, "Other"), answer(2, "Other")] },
       words,
     );
 
@@ -54,14 +54,7 @@ describe("normalizeGroups", () => {
 
   it("keeps an example only when it contains the term", () => {
     const [group] = normalizeGroups(
-      {
-        groups: [
-          {
-            name: "A",
-            items: [answer(1, "Go to the gates now."), answer(2, "Nothing relevant."), answer(3, "")],
-          },
-        ],
-      },
+      { words: [answer(1, "A", "Go to the gates now."), answer(2, "A", "Nothing relevant."), answer(3, "A")] },
       words,
     );
 
@@ -74,7 +67,7 @@ describe("normalizeGroups", () => {
 
   it("never replaces an existing sentence or a known part of speech", () => {
     const [group] = normalizeGroups(
-      { groups: [{ name: "A", items: [answer(1, "A new gate."), answer(2)] }] },
+      { words: [answer(1, "A", "A new gate."), answer(2, "A")] },
       [word("gate", { contextSentence: "The old gate." }), word("fly", { partofSpeech: "OTHER" })],
     );
 
@@ -84,13 +77,7 @@ describe("normalizeGroups", () => {
 
   it("cleans names to fit a set and merges groups of the same name", () => {
     const groups = normalizeGroups(
-      {
-        groups: [
-          { name: "At::the airport", items: [answer(1)] },
-          { name: "at the AIRPORT", items: [answer(2)] },
-          { name: "x".repeat(80), items: [answer(3)] },
-        ],
-      },
+      { words: [answer(1, "At::the airport"), answer(2, "at the AIRPORT"), answer(3, "x".repeat(80))] },
       words,
     );
 
@@ -100,10 +87,7 @@ describe("normalizeGroups", () => {
 
   it("returns at most five groups", () => {
     const many = Array.from({ length: 7 }, (_, i) => word(`w${i}`));
-    const groups = normalizeGroups(
-      { groups: many.slice(0, 6).map((_, i) => ({ name: `G${i}`, items: [answer(i + 1)] })) },
-      many,
-    );
+    const groups = normalizeGroups({ words: many.slice(0, 6).map((_, i) => answer(i + 1, `G${i}`)) }, many);
 
     expect(summary(groups)).toEqual([
       ["G0", ["w0"]],
