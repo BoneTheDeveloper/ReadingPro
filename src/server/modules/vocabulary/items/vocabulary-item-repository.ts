@@ -11,7 +11,6 @@ export type VocabularyItemRow = ScheduleState & {
   translation: string;
   sourceLanguage: string;
   partofSpeech: PartOfSpeech;
-  savedCount: number;
   createdAt: Date;
   updatedAt: Date;
   contextSentence: string | null;
@@ -21,7 +20,7 @@ export type VocabularyItemRow = ScheduleState & {
 
 const ITEM_COLUMN_NAMES = [
   "id", "userId", "term", "targetLanguage", "translation", "sourceLanguage", "partofSpeech",
-  "savedCount", "createdAt", "updatedAt", "contextSentence", "difficulty", "dueAt", "lapses",
+  "createdAt", "updatedAt", "contextSentence", "difficulty", "dueAt", "lapses",
   "lastReviewAt", "learningSteps", "passageId", "reps", "scheduledDays", "stability", "status",
   "vocabularySetId",
 ] as const satisfies readonly (keyof VocabularyItemRow)[];
@@ -32,12 +31,8 @@ export function itemColumns(alias?: string): string {
   return ITEM_COLUMN_NAMES.map((name) => `${prefix}"${name}"`).join(", ");
 }
 
-/**
- * Saves a word, or counts a repeat save of the same term and translation. A
- * repeat save updates the part of speech only: it keeps the first context and
- * the set the user filed the word in.
- */
-export async function upsertVocabularyItem(
+/** Always a new item: the same term and meaning may be saved more than once. */
+export async function insertVocabularyItem(
   item: {
     userId: string;
     term: string;
@@ -55,10 +50,6 @@ export async function upsertVocabularyItem(
     `INSERT INTO "VocabularyItem" ("userId", "term", "translation", "sourceLanguage",
        "targetLanguage", "partofSpeech", "contextSentence", "passageId", "vocabularySetId")
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     ON CONFLICT ("userId", "term", "translation") DO UPDATE
-     SET "partofSpeech" = EXCLUDED."partofSpeech",
-         "savedCount" = "VocabularyItem"."savedCount" + 1,
-         "updatedAt" = now()
      RETURNING ${itemColumns()}`,
     [
       item.userId,
@@ -101,8 +92,7 @@ export async function deleteVocabularyItem(
 
 /**
  * Edits the user-owned fields; `undefined` leaves a field unchanged. Null when
- * the user owns no word with this id. Throws a unique violation when the new
- * term and translation are already saved.
+ * the user owns no word with this id.
  */
 export async function updateVocabularyItem(
   userId: string,

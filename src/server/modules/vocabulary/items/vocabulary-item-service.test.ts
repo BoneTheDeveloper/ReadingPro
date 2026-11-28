@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { pool } from "@/server/lib/db";
 import { createTestUser, deleteTestUsers } from "@/server/test/users";
 import { createTestPassage } from "@/server/test/passages";
-import { createVocabularySetForUser } from "../sets/vocabulary-set-service";
 import {
   deleteVocabularyItemForUser,
   listVocabularyItemsForUser,
@@ -32,29 +31,13 @@ function word(term: string, extra: { contextSentence?: string; passageId?: strin
 }
 
 describe("vocabulary item service", () => {
-  it("counts a repeat save and keeps the first context and the filed set", async () => {
+  it("saves a repeat of the same term and translation as a separate word", async () => {
     const userId = await newUser();
-    const passageId = await createTestPassage(userId);
-    const first = await storeVocabularyItemForUser(
-      userId,
-      word("apple", { contextSentence: "An apple a day.", passageId }),
-    );
-    const set = await createVocabularySetForUser(userId, { name: "Fruit", itemIds: [first.id] });
+    const first = await storeVocabularyItemForUser(userId, word("apple"));
+    const again = await storeVocabularyItemForUser(userId, word("apple"));
 
-    const again = await storeVocabularyItemForUser(userId, {
-      ...word("apple", { contextSentence: "Another sentence." }),
-      partofSpeech: "VERB",
-    });
-
-    expect(again).toMatchObject({
-      id: first.id,
-      savedCount: 2,
-      partofSpeech: "VERB",
-      contextSentence: "An apple a day.",
-      passageId,
-      vocabularySetId: set.id,
-    });
-    expect(again.updatedAt.getTime()).toBeGreaterThanOrEqual(first.updatedAt.getTime());
+    expect(again.id).not.toBe(first.id);
+    expect(await listVocabularyItemsForUser(userId)).toHaveLength(2);
   });
 
   it("rejects a save that names another user's passage", async () => {
@@ -80,25 +63,17 @@ describe("vocabulary item service", () => {
     expect(items.map((i) => i.id)).toEqual([newer.id, older.id]);
   });
 
-  it("updates a word, and rejects a duplicate term and translation", async () => {
+  it("updates a word, even into a term and translation that already exist", async () => {
     const userId = await newUser();
     const cat = await storeVocabularyItemForUser(userId, word("cat"));
     await storeVocabularyItemForUser(userId, word("dog"));
 
     const updated = await updateVocabularyItemForUser(userId, cat.id, {
-      term: "kitten",
-      translation: "kitten-vi",
+      term: "dog",
+      translation: "dog-vi",
       partofSpeech: "NOUN",
     });
-    expect(updated).toMatchObject({ id: cat.id, term: "kitten", translation: "kitten-vi" });
-
-    await expect(
-      updateVocabularyItemForUser(userId, cat.id, {
-        term: "dog",
-        translation: "dog-vi",
-        partofSpeech: "NOUN",
-      }),
-    ).rejects.toMatchObject({ reason: "vocabulary.duplicate" });
+    expect(updated).toMatchObject({ id: cat.id, term: "dog", translation: "dog-vi" });
   });
 
   it("does not update or delete another user's word", async () => {

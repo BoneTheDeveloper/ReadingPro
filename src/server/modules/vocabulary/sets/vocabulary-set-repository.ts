@@ -27,7 +27,7 @@ export async function upsertDefaultSet(
 ): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO "VocabularySet" ("userId", "name", "isDefault") VALUES ($1, $2, true)
-     ON CONFLICT ("userId", "name") DO UPDATE SET "isDefault" = true
+     ON CONFLICT ("userId", "parentId", "name") DO UPDATE SET "isDefault" = true
      RETURNING "id"`,
     [userId, name],
   );

@@ -1,7 +1,7 @@
 ---
 title: "Anki-style decks, duplicates, export and review screen"
 description: "Nested vocabulary decks, warn-but-allow duplicates, deck picker on save, Anki export, and a richer review screen."
-status: pending
+status: in-progress
 priority: P1
 effort: 5d
 branch: bone/feat/anki-style-decks
@@ -82,7 +82,7 @@ Follow-up: [AI deck generator](../261128-2148-ai-deck-generator/plan.md) replace
 
 | # | Phase | Effort | Depends on | Status |
 |---|---|---|---|---|
-| 1 | [Schema migration](phase-01-schema-migration.md) | 2h | — | pending |
+| 1 | [Schema migration](phase-01-schema-migration.md) | 2h | — | completed |
 | 2 | [Deck tree API and review scope](phase-02-deck-tree-api.md) | 6h | 1 | pending |
 | 3 | [Duplicate warning and deck on save](phase-03-duplicates-and-save-target.md) | 4h | 1 | pending |
 | 4 | [Deck tree UI, save forms, list fixes](phase-04-deck-ui-and-list.md) | 8h | 2, 3 | pending |

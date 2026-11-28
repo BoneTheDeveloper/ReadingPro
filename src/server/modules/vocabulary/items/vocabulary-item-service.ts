@@ -1,4 +1,3 @@
-import { isUniqueViolation } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
 import type {
   VocabularyInputParsed,
@@ -14,7 +13,7 @@ import {
   deleteVocabularyItem,
   listVocabularyItemsForUser as listItemRows,
   updateVocabularyItem,
-  upsertVocabularyItem,
+  insertVocabularyItem,
   type VocabularyItemRow,
 } from "./vocabulary-item-repository";
 
@@ -26,7 +25,7 @@ export async function storeVocabularyItemForUser(
 
   const vocabularySetId = await ensureDefaultSetForUser(userId);
 
-  return upsertVocabularyItem({
+  return insertVocabularyItem({
     userId,
     term: input.term,
     translation: input.translation,
@@ -53,19 +52,11 @@ export async function updateVocabularyItemForUser(
   id: string,
   input: VocabularyUpdateInput,
 ): Promise<VocabularyItem> {
-  let updated: VocabularyItemRow | null;
-  try {
-    updated = await updateVocabularyItem(userId, id, {
-      term: input.term,
-      translation: input.translation,
-      partofSpeech: input.partofSpeech,
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw new AppError("vocabulary.duplicate", "Term and translation already saved", { id });
-    }
-    throw error;
-  }
+  const updated = await updateVocabularyItem(userId, id, {
+    term: input.term,
+    translation: input.translation,
+    partofSpeech: input.partofSpeech,
+  });
   if (!updated) throw new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
   return updated;
 }
