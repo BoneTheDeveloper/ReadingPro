@@ -23,7 +23,6 @@ const questionItemSchema = z
   })
   .refine((q) => q.correctIndex < q.options.length, { message: "correctIndex out of range", path: ["correctIndex"] });
 
-export type QuestionItem = z.infer<typeof questionItemSchema>;
 
 export const questionContentSchema = z.object({
   questions: z.array(questionItemSchema).min(1).max(15),

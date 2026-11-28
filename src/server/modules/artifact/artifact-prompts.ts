@@ -13,7 +13,7 @@ import {
  * explicit instruction, so a change in the UI is a change in one line here.
  */
 
-export const TRUE_FALSE_NOT_GIVEN_OPTIONS = ["True", "False", "Not Given"] as const;
+const TRUE_FALSE_NOT_GIVEN_OPTIONS = ["True", "False", "Not Given"] as const;
 
 // ─── Output schemas sent to the model ──────────────────────────────
 // Every field is required: structured-output models handle optional fields poorly.

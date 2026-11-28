@@ -6,10 +6,10 @@ From the word bank the learner builds word sets — manually, or automatically w
 subscription — and memorizes them through one-way (English → Vietnamese) spaced repetition,
 with each word carrying its passage context into review.
 
-Sets work like Anki decks. Every word is in exactly one set. A word saved while reading lands
-in the learner's default set, which always exists and cannot be deleted; moving a word into
-another set takes it out of the one it was in. The review schedule lives on the word and
-moves with it.
+Sets work like Anki decks. Sets nest ("IELTS::Unit 1"), and every word is in exactly one set.
+A word lands in the set picked when saving it. The default set always exists, stays at the top
+level and cannot be deleted; moving a word into another set takes it out of the one it was in.
+The review schedule lives on the word and moves with it.
 
 Desired retention is a per-user setting. The number of new words introduced per day is a
 per-set setting.
@@ -37,21 +37,30 @@ Scenario: Take a word out of a set
   When I remove it from that set
   Then the word returns to the default set and keeps its schedule
 
+Scenario: Nest sets
+  Given a set
+  When I create a set under it, or move a set under it
+  Then the set list shows it indented below its parent
+  And a set cannot be moved into itself or a set below it
+
 Scenario: Delete a set
   Given a set other than the default set
   When I delete it
-  Then its words return to the default set and keep their schedules
+  Then I am first shown how many sets below it and how many words will go
+  And on confirming, the set, the sets below it and all of their words are deleted for good
 
 Scenario: Default set
   Given my default set
   When I open it
-  Then I can rename it but not delete it
+  Then I can rename it but not delete or move it
 ```
 
-- The set list shows every set, the default set first. Each set shows its word count, the
-  count of words per review status, the date it was last studied, and whether it was studied
-  today. A set counts as studied when any of its words was rated, in a review of that set or
-  of all sets.
+- The set list is a tree with New, Learning and Due counts that include the sets below, and a
+  mark on sets studied today. Sets can be collapsed. The default set is listed only while it
+  holds words or sets; it can always be picked when saving. A set counts as studied when any
+  of its words was rated, in any review.
+- Names are unique among the sets with the same parent, cannot contain "::" or start or end
+  with ":", and sets nest 5 levels at most.
 - Each set has its own daily new-word limit, editable on the set.
 
 ## US-13 · Generate a word set automatically (Pro)
@@ -99,7 +108,7 @@ Scenario: Nothing due
 Scenario: Review one set
   Given a set with cards due
   When I start a review from that set
-  Then the session presents only that set's cards
+  Then the session presents the cards of that set and of every set below it, and no others
 
 Scenario: Review all sets
   Given cards due in several sets
@@ -109,7 +118,13 @@ Scenario: Review all sets
 
 - A session presents due cards first, then NEW cards. Each set contributes NEW cards up to
   what is left of its own daily limit, so a review of all sets adds up the sets' allowances.
+  In a review of one set, that set's limit also caps the total of its subtree, counting the
+  cards below it introduced earlier today.
 - A review of all sets creates no set; it is recorded as a session that belongs to no set.
+- The screen shows what is left as New / Learning / Due with a progress bar. When the card's
+  sentence contains the word, the front shows the sentence with the word blanked; otherwise
+  it shows the word. Space or Enter flips, 1–4 rate, R pronounces the word once it is visible.
+- A finished session shows the count per rating and the time spent.
 
 
 ---

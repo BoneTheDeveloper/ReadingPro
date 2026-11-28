@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useIsPro } from "@/client/features/subscription";
+import { useDeckSelection } from "@/client/features/vocabulary";
 import { cn } from "@/client/lib/utils";
 import { PartOfSpeech } from "@/shared/enums";
 import type { MatchedDictionaryEntry } from "@/shared/dictionary/schema";
@@ -29,6 +30,7 @@ export function WordLookupPanel({ passageId, selectedText, context, entries }: W
   const isPro = useIsPro();
   const [choice, setChoice] = useState<MeaningChoice | null>(null);
   const [activeEntry, setActiveEntry] = useState(0);
+  const [setId, setSetId] = useDeckSelection();
   const entry = entries[Math.min(activeEntry, entries.length - 1)];
   const first = entries[0];
   const firstPartOfSpeech = first?.senses.find((s) => s.kind === "word")?.partOfSpeech ?? PartOfSpeech.OTHER;
@@ -105,6 +107,8 @@ export function WordLookupPanel({ passageId, selectedText, context, entries }: W
           defaultPartOfSpeech={firstPartOfSpeech}
           contextSentence={context}
           passageId={passageId}
+          setId={setId}
+          onSetChange={setSetId}
         />
       </div>
     </div>

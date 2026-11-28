@@ -69,7 +69,7 @@ Save a selected word together with the sentence it appeared in,
 review it later with the passage where I first met it.
 
 From the "Tra từ" view, I pick a dictionary meaning (or the AI meaning, on Pro) or type my
-own, choose its part of speech, and save it. The saved word is the headword of the entry the
+own, choose its part of speech and the set it goes into, and save it. The saved word is the headword of the entry the
 meaning came from, so picking a meaning of "run" while reading "running" saves "run".
 
 **Acceptance criteria**
@@ -80,18 +80,61 @@ Scenario: Save a new word
   When I save it
   Then the word, its translation, the sentence it appeared in, and its passage are stored in my word bank
   And the word is marked NEW
-  And the word is placed in my default set
+  And the word is placed in the set I picked
+
+Scenario: Pick the set
+  Given I used a set the last time I saved a word
+  When I open a save form (the "Tra từ" view or "Thêm từ")
+  Then that set is preselected, or my default set when it no longer exists
 
 Scenario: Save a duplicate
   Given the same word with the same translation is already saved
   When I save it again
-  Then the existing entry is updated in place, not duplicated
-  And its first context sentence is kept
-  And it stays in the set it is already in
+  Then I am warned and shown each saved copy with its set
+  And nothing is saved unless I choose "Vẫn lưu"
+  When I choose "Vẫn lưu"
+  Then a second word is saved, with its own review schedule
+
+Scenario: Edit into a duplicate
+  Given two saved words
+  When I edit one so its term and translation match the other
+  Then the edit is saved
 ```
 
-- Each word keeps one context: the sentence where it was first saved. It is shown on the
-  back of the review card, not used as a translation cache.
-- "The same word with the same translation" means the same lemma and the same translation
+- Each word keeps one context: the sentence it was saved with. It is shown on its review
+  card, not used as a translation cache.
+- "The same word with the same translation" means the same term and the same translation
   after normalization: trimmed, whitespace collapsed, lowercased. "Run" / "run" and
-  "Chạy" / "chạy" are the same entry; "chạy" / "chạy bộ" are different entries.
+  "Chạy" / "chạy" match; "chạy" / "chạy bộ" do not.
+- "Thêm từ" on the vocabulary page follows the same set and duplicate rules.
+
+---
+
+## US-11b · Export and import words as Anki files
+
+I can take my words to Anki, and bring words in from it.
+
+**Acceptance criteria**
+
+```gherkin
+Scenario: Export
+  Given words on the vocabulary page, possibly filtered by status or search
+  When I press "Xuất"
+  Then I get a text file of the filtered words that Anki imports without mapping columns
+  And each note has the word on the front; the translation, part of speech and the
+    sentence with the word bolded on the back; and its set as a nested Anki deck
+
+Scenario: Import
+  Given a file from "Xuất", or a "Notes in Plain Text" export of Basic notes from Anki
+  When I choose it with "Nhập"
+  Then I see the first rows, and every row that cannot be read with its line number
+  And I choose whether duplicates are skipped (the default) or added
+  And rows that name no set go into the set I pick
+  When I confirm
+  Then the words are saved as NEW in one step and the missing sets are created as a tree
+  And I am told how many words and sets were created and how many were skipped
+```
+
+- A file is limited to 2 MB and 2,000 rows; a set path to 5 levels of 60 characters each.
+- Review schedules are neither exported nor imported.
+- Importing is available on every plan and uses no quota.

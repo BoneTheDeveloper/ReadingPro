@@ -14,6 +14,9 @@ import {
   useStartReviewSessionMutation,
 } from "../api/review-mutations";
 import { ReviewCard } from "./review-card";
+import { ReviewProgress } from "./review-progress";
+import { ReviewSummary } from "./review-summary";
+import { EMPTY_TALLY } from "../lib/session-tally";
 
 const MAX_DURATION_MS = 600_000;
 
@@ -29,10 +32,13 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
   const [flipped, setFlipped] = useState(false);
   const [shownAt, setShownAt] = useState(0);
   const [ratedCount, setRatedCount] = useState(0);
+  const [tally, setTally] = useState(EMPTY_TALLY);
   const [summary, setSummary] = useState<ReviewSession | null>(null);
 
   // One id per rating attempt, kept across retries so a resend is not counted twice.
   const pendingReviewId = useRef<string | null>(null);
+  // Set at once, unlike the mutation state, so a quick second key press is ignored.
+  const inFlight = useRef(false);
   const ended = useRef(false);
 
   const finish = async (active: ReviewSession, cardsReviewed: number) => {
@@ -67,17 +73,22 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
 
   const handleRate = (rating: ReviewRating) => {
     const card = queue[0];
-    if (!session || !card) return;
+    if (!session || !card || inFlight.current) return;
+    inFlight.current = true;
     pendingReviewId.current ??= crypto.randomUUID();
+    const durationMs = Math.min(MAX_DURATION_MS, Date.now() - shownAt);
     rateCard.mutate(
       {
         sessionId: session.id,
         vocabularyItemId: card.id,
         rating,
         clientReviewId: pendingReviewId.current,
-        durationMs: Math.min(MAX_DURATION_MS, Date.now() - shownAt),
+        durationMs,
       },
       {
+        onSettled: () => {
+          inFlight.current = false;
+        },
         onSuccess: ({ card: rated }) => {
           pendingReviewId.current = null;
           const rest = queue.slice(1);
@@ -87,6 +98,10 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
           setFlipped(false);
           setShownAt(Date.now());
           setRatedCount(ratedCount + 1);
+          setTally({
+            grades: { ...tally.grades, [rating]: tally.grades[rating] + 1 },
+            durationMs: tally.durationMs + durationMs,
+          });
           if (next.length === 0) void finish(session, ratedCount + 1);
         },
       },
@@ -107,16 +122,11 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
 
         {summary ? (
           <Panel>
-            <CheckCircle2 className="size-10 text-success" />
-            <div className="text-lg font-bold text-foreground">Hoàn thành phiên ôn tập</div>
-            <p className="text-sm text-muted-foreground">Bạn đã chấm {summary.cardsReviewed} lượt thẻ.</p>
-            <Button asChild className="h-10 rounded-xl">
-              <Link to="/vocabulary">Về trang từ vựng</Link>
-            </Button>
+            <ReviewSummary cardsReviewed={summary.cardsReviewed} tally={tally} />
           </Panel>
         ) : session && current ? (
           <>
-            <div className="mb-3 text-xs text-ink-3">Còn {queue.length} thẻ</div>
+            <ReviewProgress queue={queue} rated={ratedCount} />
             <ReviewCard
               key={`${current.id}-${shownAt}`}
               card={current}
@@ -179,6 +189,8 @@ function StartPanel({
       <Button
         onClick={onStart}
         disabled={nothingDue || starting}
+        // A session can be run from the keyboard alone.
+        autoFocus
         className="h-10 rounded-xl gap-1.5"
       >
         {starting && <Loader2 className="size-3.5 animate-spin" />}

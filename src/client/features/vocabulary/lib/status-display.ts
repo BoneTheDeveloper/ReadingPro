@@ -4,7 +4,7 @@ export const STATUS_LABEL: Record<VocabularyStatus | "ALL", string> = {
   ALL: "Tất cả",
   NEW: "Mới",
   LEARNING: "Đang học",
-  REVIEW: "Đang ôn",
+  REVIEW: "Ôn định kỳ",
   RELEARNING: "Học lại",
 };
 

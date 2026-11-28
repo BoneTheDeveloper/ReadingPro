@@ -32,29 +32,45 @@ function word(term: string, extra: { contextSentence?: string; passageId?: strin
 }
 
 describe("vocabulary item service", () => {
-  it("counts a repeat save and keeps the first context and the filed set", async () => {
+  it("warns about a repeat save and lists where the word already is", async () => {
     const userId = await newUser();
-    const passageId = await createTestPassage(userId);
-    const first = await storeVocabularyItemForUser(
-      userId,
-      word("apple", { contextSentence: "An apple a day.", passageId }),
-    );
-    const set = await createVocabularySetForUser(userId, { name: "Fruit", itemIds: [first.id] });
+    const first = await storeVocabularyItemForUser(userId, word("apple"));
+    const parent = await createVocabularySetForUser(userId, { name: "Food", itemIds: [] });
+    const set = await createVocabularySetForUser(userId, { name: "Fruit", itemIds: [first.id], parentId: parent.id });
 
-    const again = await storeVocabularyItemForUser(userId, {
-      ...word("apple", { contextSentence: "Another sentence." }),
-      partofSpeech: "VERB",
+    await expect(storeVocabularyItemForUser(userId, word("apple"))).rejects.toMatchObject({
+      reason: "vocabulary.duplicate",
+      details: {
+        existing: [{ id: first.id, term: "apple", translation: "apple-vi", setPath: "Food::Fruit" }],
+      },
     });
+    expect(set.itemCount).toBe(1);
+    expect(await listVocabularyItemsForUser(userId)).toHaveLength(1);
+  });
 
-    expect(again).toMatchObject({
-      id: first.id,
-      savedCount: 2,
-      partofSpeech: "VERB",
-      contextSentence: "An apple a day.",
-      passageId,
-      vocabularySetId: set.id,
-    });
-    expect(again.updatedAt.getTime()).toBeGreaterThanOrEqual(first.updatedAt.getTime());
+  it("saves a duplicate when asked, as a separate word with its own schedule", async () => {
+    const userId = await newUser();
+    const first = await storeVocabularyItemForUser(userId, word("apple"));
+    await pool.query(`UPDATE "VocabularyItem" SET "status" = 'REVIEW', "reps" = 4 WHERE "id" = $1`, [first.id]);
+
+    const again = await storeVocabularyItemForUser(userId, { ...word("apple"), allowDuplicate: true });
+
+    expect(again.id).not.toBe(first.id);
+    expect(again).toMatchObject({ status: "NEW", reps: 0 });
+    expect(await listVocabularyItemsForUser(userId)).toHaveLength(2);
+  });
+
+  it("files the word in the named set, which must be the caller's", async () => {
+    const [userId, otherId] = [await newUser(), await newUser()];
+    const mine = await createVocabularySetForUser(userId, { name: "Mine", itemIds: [] });
+    const theirs = await createVocabularySetForUser(otherId, { name: "Theirs", itemIds: [] });
+
+    const saved = await storeVocabularyItemForUser(userId, { ...word("fig"), vocabularySetId: mine.id });
+    expect(saved.vocabularySetId).toBe(mine.id);
+
+    await expect(
+      storeVocabularyItemForUser(userId, { ...word("date"), vocabularySetId: theirs.id }),
+    ).rejects.toMatchObject({ reason: "vocabulary_set.not_found" });
   });
 
   it("rejects a save that names another user's passage", async () => {
@@ -80,25 +96,17 @@ describe("vocabulary item service", () => {
     expect(items.map((i) => i.id)).toEqual([newer.id, older.id]);
   });
 
-  it("updates a word, and rejects a duplicate term and translation", async () => {
+  it("updates a word, even into a term and translation that already exist", async () => {
     const userId = await newUser();
     const cat = await storeVocabularyItemForUser(userId, word("cat"));
     await storeVocabularyItemForUser(userId, word("dog"));
 
     const updated = await updateVocabularyItemForUser(userId, cat.id, {
-      term: "kitten",
-      translation: "kitten-vi",
+      term: "dog",
+      translation: "dog-vi",
       partofSpeech: "NOUN",
     });
-    expect(updated).toMatchObject({ id: cat.id, term: "kitten", translation: "kitten-vi" });
-
-    await expect(
-      updateVocabularyItemForUser(userId, cat.id, {
-        term: "dog",
-        translation: "dog-vi",
-        partofSpeech: "NOUN",
-      }),
-    ).rejects.toMatchObject({ reason: "vocabulary.duplicate" });
+    expect(updated).toMatchObject({ id: cat.id, term: "dog", translation: "dog-vi" });
   });
 
   it("does not update or delete another user's word", async () => {

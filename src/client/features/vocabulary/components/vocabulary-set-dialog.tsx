@@ -11,15 +11,15 @@ import {
 } from "@/client/components/ui/dialog";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
+import { errorText } from "@/client/lib/api/error-message";
 import { vocabularyQueries, vocabularySetQueries } from "../api/queries";
 import {
   useAddVocabularySetItemsMutation,
-  useDeleteVocabularySetMutation,
   useRemoveVocabularySetItemMutation,
   useUpdateVocabularySetMutation,
 } from "../api/set-mutations";
 import type { VocabularyItem } from "@/shared/vocabulary/schema";
-import { SET_DAILY_NEW_LIMIT_MAX } from "@/shared/vocabulary/set-schema";
+import { SET_DAILY_NEW_LIMIT_MAX, SET_NAME_MAX, SetNameSchema } from "@/shared/vocabulary/set-schema";
 import { formatDate } from "../lib/format-date";
 import { STATUS_LABEL, STATUS_STYLE } from "../lib/status-display";
 
@@ -31,10 +31,12 @@ const FIELD =
 interface VocabularySetDialogProps {
   setId: string;
   onClose: () => void;
+  /** Asks for the confirmation that deleting a set needs. */
+  onDelete: () => void;
 }
 
 /** Rename a set, move saved words into or out of it, or delete it. */
-export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps) {
+export function VocabularySetDialog({ setId, onClose, onDelete }: VocabularySetDialogProps) {
   const detail = useQuery(vocabularySetQueries.detail(setId));
   const bank = useQuery(vocabularyQueries.list());
 
@@ -44,7 +46,6 @@ export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps
   const [search, setSearch] = useState("");
 
   const update = useUpdateVocabularySetMutation();
-  const remove = useDeleteVocabularySetMutation();
   const addItems = useAddVocabularySetItemsMutation();
   const removeItem = useRemoveVocabularySetItemMutation();
 
@@ -64,14 +65,14 @@ export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps
 
   const canSave =
     !!set &&
-    name.trim().length > 0 &&
+    SetNameSchema.safeParse(name).success &&
     (name.trim() !== set.name || dailyNewLimit !== set.dailyNewLimit);
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl rounded-2xl p-6 gap-5" showCloseButton>
         <DialogHeader>
-          <DialogTitle className="text-base font-bold text-foreground">Bộ từ</DialogTitle>
+          <DialogTitle className="text-base font-bold text-foreground">{set ? `Bộ từ: ${set.path}` : "Bộ từ"}</DialogTitle>
         </DialogHeader>
 
         {!set ? (
@@ -100,7 +101,7 @@ export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps
               <Input
                 aria-label="Tên bộ từ"
                 value={name}
-                maxLength={60}
+                maxLength={SET_NAME_MAX}
                 onChange={(e) => setNameDraft(e.target.value)}
                 className={`${FIELD} flex-1`}
               />
@@ -132,8 +133,7 @@ export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(setId, { onSuccess: onClose })}
+                  onClick={onDelete}
                   className="h-9 rounded-xl gap-1.5 border-border text-danger hover:border-danger hover:text-danger"
                 >
                   <Trash2 className="size-3.5" />
@@ -141,6 +141,12 @@ export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps
                 </Button>
               )}
             </form>
+
+            {name.trim() && !SetNameSchema.safeParse(name).success && (
+              <p className="text-xs text-danger" role="alert">
+                {errorText("set.name_has_separator")}
+              </p>
+            )}
 
             <div className="text-xs text-ink-3">
               Tạo ngày {formatDate(set.createdAt)} · Học gần nhất:{" "}

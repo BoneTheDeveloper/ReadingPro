@@ -119,6 +119,38 @@ describe("review service", () => {
     });
   });
 
+  it("includes subsets, and the chosen set's new limit caps the total", async () => {
+    const userId = await newUser();
+    const [p1, c1, c2, c3, due, outside] = await saveWords(userId, ["p1", "c1", "c2", "c3", "due", "outside"]);
+    await makeDue(due, 1);
+    const parent = await createVocabularySetForUser(userId, { name: "P", itemIds: [p1] });
+    const child = await createVocabularySetForUser(userId, {
+      name: "C",
+      itemIds: [c1, c2, c3, due],
+      parentId: parent.id,
+    });
+    const limit = (id: string, value: number) =>
+      pool.query(`UPDATE "VocabularySet" SET "dailyNewLimit" = $2 WHERE "id" = $1`, [id, value]);
+    await limit(child.id, 2);
+
+    // The child's own limit applies inside the parent's review.
+    const all = await listDueCardsForUser(userId, parent.id);
+    expect(all.cards.map((x) => x.id)).toEqual([due, p1, c1, c2]);
+    expect(all.cards.map((x) => x.id)).not.toContain(outside);
+
+    await limit(parent.id, 2);
+    expect((await listDueCardsForUser(userId, parent.id)).cards.map((x) => x.id)).toEqual([due, p1, c1]);
+
+    // A card of the child introduced today counts against the parent's limit too.
+    const session = await startReviewSessionForUser(userId, parent.id);
+    await rateCardForUser(userId, session.id, {
+      vocabularyItemId: c1,
+      rating: "EASY",
+      clientReviewId: randomUUID(),
+    });
+    expect((await listDueCardsForUser(userId, parent.id)).newCount).toBe(1);
+  });
+
   it("applies a rating once: one log, a new schedule and one counted card", async () => {
     const userId = await newUser();
     const [due] = await saveWords(userId, ["due"]);

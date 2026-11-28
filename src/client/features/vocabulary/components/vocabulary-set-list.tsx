@@ -1,263 +1,186 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
-import { Loader2, Plus, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderInput, GraduationCap, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
-import { Input } from "@/client/components/ui/input";
-import { GENERATED_SET_MAX_SIZE, type VocabularySet } from "@/shared/vocabulary/set-schema";
-import { formatDate } from "../lib/format-date";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
+import type { VocabularySet } from "@/shared/vocabulary/set-schema";
+import { deckDepth, descendantsOf, visibleDecks } from "../lib/deck-tree";
+import { listedDecks } from "../lib/listed-decks";
+import type { DeckAction } from "./deck-action-dialog";
 
 interface VocabularySetListProps {
   sets: VocabularySet[];
   loading: boolean;
-  creating: boolean;
-  /** Generating a set is a Pro feature; the control is absent for other tiers. */
-  canGenerate: boolean;
-  generating: boolean;
-  onCreateSet: (name: string) => void;
-  onGenerateSet: (name: string, size: number) => void;
   onOpenSet: (id: string) => void;
+  onAction: (action: DeckAction) => void;
 }
 
-const SET_COLORS = [
-  { bg: "var(--indigo-soft)", color: "var(--primary)" },
-  { bg: "var(--coral-soft)", color: "var(--coral-text)" },
-  { bg: "var(--success-soft)", color: "var(--status-known-text)" },
-  { bg: "var(--amber-soft)", color: "var(--amber-text)" },
-  { bg: "var(--muted)", color: "var(--muted-foreground)" },
-];
+const HEAD = "text-[10px] font-bold uppercase tracking-widest text-ink-3";
+// Narrower on a phone, where the name must keep its room.
+const COUNT_WIDTH = "w-10 shrink-0 text-center sm:w-20";
+const COUNT = `${COUNT_WIDTH} text-sm font-semibold tabular-nums`;
+const ACTIONS_WIDTH = "w-8 shrink-0 sm:w-32";
 
-const DEFAULT_GENERATED_SIZE = 20;
+/** A count column: coloured when there is something, faded at zero. */
+function Count({ value, color }: { value: number; color: string }) {
+  return <div className={`${COUNT} ${value > 0 ? color : "text-ink-3/60"}`}>{value}</div>;
+}
 
-export function VocabularySetList({
-  sets,
-  loading,
-  creating,
-  canGenerate,
-  generating,
-  onCreateSet,
-  onGenerateSet,
-  onOpenSet,
-}: VocabularySetListProps) {
-  const [newSetName, setNewSetName] = useState("");
-  const [generatedSize, setGeneratedSize] = useState(DEFAULT_GENERATED_SIZE);
-  const nameRef = useRef<HTMLInputElement | null>(null);
+/** Anki's deck screen: the tree, with counts that include every set below. */
+export function VocabularySetList({ sets, loading, onOpenSet, onAction }: VocabularySetListProps) {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
-  const handleCreate = useCallback(() => {
-    const trimmed = newSetName.trim();
-    if (!trimmed) return;
-    onCreateSet(trimmed);
-    setNewSetName("");
-  }, [newSetName, onCreateSet]);
+  const toggle = (id: string) => {
+    const next = new Set(collapsed);
+    if (!next.delete(id)) next.add(id);
+    setCollapsed(next);
+  };
 
-  const handleGenerate = useCallback(() => {
-    const trimmed = newSetName.trim();
-    if (!trimmed) return;
-    onGenerateSet(trimmed, generatedSize);
-    setNewSetName("");
-  }, [newSetName, generatedSize, onGenerateSet]);
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "Enter") handleCreate();
-    },
-    [handleCreate],
-  );
-
-  if (loading) return <SetCardGridSkeleton />;
+  const listed = listedDecks(sets);
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-xs text-muted-foreground">
-          {sets.length} bộ từ trong thư viện
-        </span>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Input
-            ref={nameRef}
-            placeholder="Tên bộ từ..."
-            value={newSetName}
-            maxLength={60}
-            onChange={(e) => setNewSetName(e.target.value)}
-            onKeyDown={handleKeyDown}
-            className="h-9 w-44 text-xs border-border rounded-xl focus:border-primary focus:ring-2 focus:ring-primary/10"
-          />
-          <Button
-            size="sm"
-            disabled={!newSetName.trim() || creating}
-            onClick={handleCreate}
-            className="h-9 rounded-xl gap-1.5"
-          >
-            {creating ? (
-              <Loader2 className="size-3 animate-spin" />
-            ) : (
-              <Plus className="size-3.5" strokeWidth={2.5} />
-            )}
-            Bộ mới
-          </Button>
-          {canGenerate && (
-            <>
-              <Input
-                type="number"
-                aria-label="Số từ của bộ tự động"
-                min={1}
-                max={GENERATED_SET_MAX_SIZE}
-                value={generatedSize}
-                onChange={(e) =>
-                  setGeneratedSize(
-                    Math.min(GENERATED_SET_MAX_SIZE, Math.max(1, Number(e.target.value) || 1)),
-                  )
-                }
-                className="h-9 w-16 text-xs border-border rounded-xl focus:border-primary focus:ring-2 focus:ring-primary/10"
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!newSetName.trim() || generating}
-                onClick={handleGenerate}
-                className="h-9 rounded-xl gap-1.5 border-border hover:border-primary hover:text-indigo-hover"
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">{listed.length} bộ từ trong thư viện</span>
+        <Button size="sm" variant="outline" onClick={() => onAction({ type: "create" })} className="h-9 rounded-xl gap-1.5">
+          <Plus className="size-3.5" strokeWidth={2.5} />
+          Tạo bộ
+        </Button>
+      </div>
+
+      <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-sm">
+        <div className="flex items-center px-3 py-2.5 bg-panel border-b border-border sm:px-4">
+          <div className={`flex-1 min-w-0 ${HEAD}`}>Bộ từ</div>
+          {(
+            [
+              ["Mới", "Mới", "Từ chưa học"],
+              ["Đang học", "Học", "Đang học và học lại"],
+              ["Đến hạn", "Hạn", "Thẻ đã học đang đến hạn"],
+            ] as const
+          ).map(([label, short, title]) => (
+            <div key={label} className={`${COUNT_WIDTH} ${HEAD}`} title={title}>
+              <span className="sm:hidden">{short}</span>
+              <span className="hidden sm:inline">{label}</span>
+            </div>
+          ))}
+          <div className={ACTIONS_WIDTH} />
+        </div>
+
+        {loading ? (
+          <div className="divide-y divide-border">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="px-4 py-3">
+                <div className="h-4 w-1/3 rounded bg-muted animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : listed.length === 0 ? (
+          <div className="py-12 text-center text-xs text-ink-3">
+            Chưa có bộ từ nào. Bấm “Tạo bộ” hoặc lưu từ trong không gian học tập.
+          </div>
+        ) : (
+          visibleDecks(listed, collapsed).map((set) => {
+            const below = descendantsOf(sets, set);
+            const studiedToday = set.studiedToday || below.some((s) => s.studiedToday);
+            const isOpen = !collapsed.has(set.id);
+            return (
+              <div
+                key={set.id}
+                data-testid="deck-row"
+                className="flex items-center px-3 py-2.5 border-b border-border last:border-b-0 sm:px-4"
               >
-                {generating ? (
-                  <Loader2 className="size-3 animate-spin" />
-                ) : (
-                  <Sparkles className="size-3.5" />
-                )}
-                Tạo bộ từ tự động
-              </Button>
-            </>
-          )}
-        </div>
+                <div className="flex-1 min-w-0 flex items-center gap-1.5" style={{ paddingLeft: deckDepth(set) * 22 }}>
+                  {below.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => toggle(set.id)}
+                      aria-expanded={isOpen}
+                      aria-label={`${isOpen ? "Thu gọn" : "Mở rộng"} ${set.name}`}
+                      className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground cursor-pointer hover:bg-muted"
+                    >
+                      {isOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+                    </button>
+                  ) : (
+                    <span className="size-6 shrink-0" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onOpenSet(set.id)}
+                    className="truncate text-left text-sm font-semibold text-foreground cursor-pointer hover:text-indigo-hover"
+                  >
+                    {set.name}
+                  </button>
+                  {studiedToday && (
+                    <span title="Hôm nay đã học" aria-label="Hôm nay đã học" className="size-1.5 shrink-0 rounded-full bg-success" />
+                  )}
+                </div>
+
+                <Count value={set.totals.new} color="text-blue-700 dark:text-blue-300" />
+                <Count value={set.totals.learning + set.totals.relearning} color="text-danger" />
+                <Count value={set.totals.due} color="text-success" />
+
+                <div className={`${ACTIONS_WIDTH} flex items-center justify-end gap-2`}>
+                  <Link to={`/review?setId=${set.id}`} className="hidden text-xs font-semibold text-primary hover:underline sm:inline">
+                    Ôn tập
+                  </Link>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`Tác vụ cho bộ ${set.name}`}
+                        className="flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground cursor-pointer hover:border-primary hover:text-indigo-hover"
+                      >
+                        <MoreVertical className="size-[15px]" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-[160px]">
+                      {/* The row has no room for this link on a phone. */}
+                      <DropdownMenuItem asChild className="sm:hidden">
+                        <Link to={`/review?setId=${set.id}`}>
+                          <GraduationCap className="size-3.5 text-muted-foreground" />
+                          Ôn tập
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => onAction({ type: "create", parentId: set.id })}>
+                        <Plus className="size-3.5 text-muted-foreground" />
+                        Thêm bộ con
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => onAction({ type: "rename", setId: set.id })}>
+                        <Pencil className="size-3.5 text-muted-foreground" />
+                        Đổi tên
+                      </DropdownMenuItem>
+                      {!set.isDefault && (
+                        <>
+                          <DropdownMenuItem onSelect={() => onAction({ type: "move", setId: set.id })}>
+                            <FolderInput className="size-3.5 text-muted-foreground" />
+                            Di chuyển
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onSelect={() => onAction({ type: "delete", setId: set.id })}
+                            className="text-danger focus:bg-danger-soft focus:text-danger"
+                          >
+                            <Trash2 className="size-3.5 text-danger" />
+                            Xoá
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {sets.map((set, i) => (
-          <SetCard key={set.id} set={set} colorIndex={i} onOpen={onOpenSet} />
-        ))}
-
-        <button
-          type="button"
-          className="group flex flex-col items-center justify-center gap-3 min-h-[168px] rounded-2xl border-2 border-dashed border-border-strong cursor-pointer text-ink-3 font-semibold text-sm transition-all hover:border-primary hover:text-primary hover:bg-primary/3"
-          onClick={() => nameRef.current?.focus()}
-        >
-          <div className="w-9 h-9 rounded-xl border-2 border-dashed border-current flex items-center justify-center">
-            <Plus className="size-4" strokeWidth={2.2} />
-          </div>
-          Bộ mới
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function SetCard({
-  set,
-  colorIndex,
-  onOpen,
-}: {
-  set: VocabularySet;
-  colorIndex: number;
-  onOpen: (id: string) => void;
-}) {
-  const col = SET_COLORS[colorIndex % SET_COLORS.length];
-  const { itemCount, progress } = set;
-  // Words that left the first learning steps and are on a day-based schedule.
-  const reviewShare = itemCount > 0 ? Math.round((progress.review / itemCount) * 100) : 0;
-
-  return (
-    <div
-      className="group flex flex-col min-h-[168px] bg-white border border-border rounded-2xl p-5 transition-all hover:border-primary hover:shadow-md hover:-translate-y-0.5"
-      style={{
-        boxShadow: "var(--shadow-card)",
-      }}
-    >
-      <div className="flex items-start justify-between gap-2 mb-3">
-        <div
-          className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-          style={{ background: col.bg, color: col.color }}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m16 6 4 14" />
-            <path d="M12 6v14" />
-            <path d="M8 8v12" />
-            <path d="M4 4v16" />
-          </svg>
-        </div>
-        <span
-          className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-          style={
-            set.studiedToday
-              ? { background: "var(--success-soft)", color: "var(--status-known-text)" }
-              : { background: "var(--muted)", color: "var(--ink-3)" }
-          }
-        >
-          {set.studiedToday ? "Hôm nay đã học" : "Hôm nay chưa học"}
-        </span>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => onOpen(set.id)}
-        className="block w-full text-left text-sm font-bold text-foreground mb-0.5 leading-snug line-clamp-2 cursor-pointer hover:text-indigo-hover"
-      >
-        {set.name}
-      </button>
-      <div className="text-[10px] text-ink-3 mb-2">
-        {itemCount} từ · Học gần nhất:{" "}
-        {set.lastStudiedAt ? formatDate(set.lastStudiedAt) : "chưa học"}
-      </div>
-
-      <div className="h-1 bg-background rounded-full overflow-hidden mb-2">
-        <div
-          className="h-full rounded-full transition-all"
-          style={{
-            width: `${reviewShare}%`,
-            background: "linear-gradient(90deg, var(--primary), var(--coral))",
-          }}
-        />
-      </div>
-
-      <div className="text-[10px] font-medium text-ink-3 mb-2">
-        Mới {progress.new} · Đang học {progress.learning} · Đang ôn {progress.review} · Học lại{" "}
-        {progress.relearning}
-      </div>
-
-      <div className="flex items-center justify-between mt-auto">
-        <button
-          type="button"
-          onClick={() => onOpen(set.id)}
-          className="text-[10px] font-semibold text-muted-foreground cursor-pointer hover:text-indigo-hover"
-        >
-          Xem từ
-        </button>
-        <Link
-          to={`/review?setId=${set.id}`}
-          className="text-[10px] font-semibold text-primary hover:underline"
-        >
-          Ôn tập →
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function SetCardGridSkeleton() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div
-          key={i}
-          className="bg-white border border-border rounded-2xl p-5 animate-pulse"
-        >
-          <div className="flex items-start justify-between mb-3">
-            <div className="w-9 h-9 rounded-xl bg-muted" />
-            <div className="w-14 h-3 rounded bg-muted" />
-          </div>
-          <div className="w-3/4 h-4 rounded bg-muted mb-3" />
-          <div className="h-1 bg-muted rounded-full mb-2" />
-          <div className="h-2.5 w-1/3 rounded bg-muted" />
-        </div>
-      ))}
     </div>
   );
 }

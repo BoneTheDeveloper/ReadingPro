@@ -18,7 +18,16 @@ type ClientErrorReason =
   | "file.filename_too_long"
   | "file.invalid_filename"
   | "file.invalid"
-  | "upload.failed";
+  | "upload.failed"
+  | "set.name_has_separator"
+  | "import.file_too_large"
+  | "import.too_many_rows"
+  | "import.missing_term"
+  | "import.missing_translation"
+  | "import.term_too_long"
+  | "import.translation_too_long"
+  | "import.sentence_too_long"
+  | "import.invalid_deck";
 
 export type ErrorMessageKey = ErrorReason | ClientErrorReason;
 
@@ -51,7 +60,9 @@ const MESSAGES: Record<ErrorMessageKey, string> = {
   "vocabulary.duplicate": "Từ này với nghĩa này đã có trong kho từ.",
   "vocabulary_set.not_found": "Không tìm thấy bộ từ.",
   "vocabulary_set.name_taken": "Đã có bộ từ mang tên này.",
-  "vocabulary_set.default_protected": "Không thể xóa bộ từ mặc định.",
+  "vocabulary_set.default_protected": "Bộ từ mặc định không thể xóa hoặc di chuyển.",
+  "vocabulary_set.too_deep": "Bộ từ chỉ lồng được tối đa 5 cấp.",
+  "vocabulary_set.cycle": "Không thể chuyển một bộ vào chính nó hoặc bộ con của nó.",
   "plan.pro_required": "Tính năng này chỉ dành cho gói Pro.",
   "plan.quota_exceeded": "Bạn đã dùng hết lượt của gói trong kỳ này. Nâng cấp Pro hoặc chờ kỳ mới.",
   "payment.order_not_found": "Không tìm thấy đơn thanh toán.",
@@ -73,6 +84,15 @@ const MESSAGES: Record<ErrorMessageKey, string> = {
   "file.invalid_filename": "Tên file không hợp lệ.",
   "file.invalid": "File không hợp lệ, vui lòng thử lại.",
   "upload.failed": "Tải lên thất bại",
+  "set.name_has_separator": 'Tên bộ không được chứa "::" hoặc bắt đầu, kết thúc bằng ":".',
+  "import.file_too_large": "File vượt quá giới hạn 2MB.",
+  "import.too_many_rows": "File có quá 2000 dòng. Hãy chia nhỏ file.",
+  "import.missing_term": "thiếu từ",
+  "import.missing_translation": "thiếu nghĩa",
+  "import.term_too_long": "từ dài quá 80 ký tự",
+  "import.translation_too_long": "nghĩa dài quá 200 ký tự",
+  "import.sentence_too_long": "câu ví dụ dài quá 1000 ký tự",
+  "import.invalid_deck": "tên bộ không hợp lệ (tối đa 5 cấp, mỗi tên 60 ký tự)",
 };
 
 /** Better Auth error codes the sign-in, sign-up and OTP screens can receive. */

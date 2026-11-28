@@ -5,8 +5,10 @@ import { PartOfSpeech, VocabularyStatus } from "@/shared/enums";
 const normalizeVocabularyText = (value: string) =>
   value.trim().replace(/\s+/g, " ").toLowerCase();
 
-const TermSchema = z.string().trim().min(1).max(80).transform(normalizeVocabularyText);
-const TranslationSchema = z.string().trim().min(1).max(200).transform(normalizeVocabularyText);
+export const TermSchema = z.string().trim().min(1).max(80).transform(normalizeVocabularyText);
+export const TranslationSchema = z.string().trim().min(1).max(200).transform(normalizeVocabularyText);
+
+export const ContextSentenceSchema = z.string().trim().min(1).max(1000);
 
 export const VocabularyInputSchema = z.object({
   term: TermSchema,
@@ -15,8 +17,12 @@ export const VocabularyInputSchema = z.object({
   targetLanguage: z.literal("vi").default("vi"),
   partofSpeech: z.nativeEnum(PartOfSpeech),
   /* Where the word was met; stored on the first save only. */
-  contextSentence: z.string().trim().min(1).max(1000).optional(),
+  contextSentence: ContextSentenceSchema.optional(),
   passageId: z.string().uuid().optional(),
+  /* The set to file the word in; the default set when absent. */
+  vocabularySetId: z.string().uuid().optional(),
+  /* Saves even when the same term and translation exist already. */
+  allowDuplicate: z.boolean().optional(),
 });
 
 export type VocabularyInput = z.input<typeof VocabularyInputSchema>;
@@ -34,12 +40,27 @@ export const VocabularyItemSchema = z.object({
   lastReviewAt: z.coerce.date().nullable(),
   contextSentence: z.string().nullable(),
   passageId: z.string().uuid().nullable(),
+  vocabularySetId: z.string().uuid(),
   createdAt: z.coerce.date(),
 });
 
 export type VocabularyItem = z.infer<typeof VocabularyItemSchema>;
 
 export const VocabularyListResponseSchema = z.array(VocabularyItemSchema);
+
+/* `details` of the `vocabulary.duplicate` error a save can answer with. */
+export const VocabularyDuplicateDetailsSchema = z.object({
+  existing: z.array(
+    z.object({
+      id: z.string().uuid(),
+      term: z.string(),
+      translation: z.string(),
+      setPath: z.string(),
+    }),
+  ),
+});
+
+export type VocabularyDuplicate = z.infer<typeof VocabularyDuplicateDetailsSchema>["existing"][number];
 
 /* Edit form — the fields the user can change on a saved vocabulary item.
    Status is absent on purpose: only the review scheduler writes it. */

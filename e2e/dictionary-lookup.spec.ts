@@ -21,13 +21,13 @@ test.describe("Free user", () => {
 
     const view = page.getByRole("navigation", { name: "Đường dẫn" });
     await expect(view.getByText("Tra từ")).toBeVisible();
-    await expect(page.getByText("Dạng gốc: look")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "look", exact: true })).toBeVisible();
     // The particle after the selection picks the phrasal verb.
     await expect(page.getByText("Theo câu")).toBeVisible();
     await expect(page.getByText("to look after").first()).toBeVisible();
     // The AI meaning is a Pro feature: locked, and never requested.
-    await expect(page.getByRole("button", { name: "Dịch theo ngữ cảnh" })).toBeDisabled();
-    await expect(page.getByText(/có trong gói Pro/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Dịch theo ngữ cảnh" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Nâng cấp Pro" })).toBeVisible();
     expect(translate.count).toBe(0);
   });
 
@@ -35,13 +35,14 @@ test.describe("Free user", () => {
     await translateWord(page, "running");
 
     await expect(page.getByRole("heading", { name: "running", exact: true })).toBeVisible();
-    await expect(page.getByText("Dạng gốc: run", { exact: false })).toBeVisible();
+    await page.getByRole("tab", { name: /^run\s*· dạng gốc/ }).click();
     await expect(page.getByRole("heading", { name: "run", exact: true })).toBeVisible();
   });
 
   test("saves a picked meaning under the headword it belongs to", async ({ page }) => {
     await translateWord(page, "running");
 
+    await page.getByRole("tab", { name: /^run\s*· dạng gốc/ }).click();
     await page.getByRole("button", { name: "chạy", exact: true }).first().click();
     await expect(page.getByLabel("Nghĩa sẽ lưu")).toHaveValue("chạy");
     await expect(page.getByText(/^Lưu “run” vào từ vựng$/)).toBeVisible();

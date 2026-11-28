@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, MoreVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Download, MoreVertical, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import {
@@ -11,8 +11,9 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { cn } from "@/client/lib/utils";
-import { PartOfSpeech, VocabularyStatus } from "@/shared/enums";
+import { VocabularyStatus } from "@/shared/enums";
 import type { VocabularyItem } from "@/shared/vocabulary/schema";
+import { POS_LABEL } from "../lib/part-of-speech";
 import { STATUS_LABEL, STATUS_STYLE } from "../lib/status-display";
 
 interface VocabularyListProps {
@@ -27,6 +28,9 @@ interface VocabularyListProps {
   onStatusFilterChange: (status: VocabularyStatus | "ALL") => void;
   onPageChange: (page: number) => void;
   onAddClick: () => void;
+  onImport: () => void;
+  /** Absent while there is nothing to export. */
+  onExport?: () => void;
   onEdit: (item: VocabularyItem) => void;
   onDelete: (id: string) => void;
 }
@@ -38,16 +42,6 @@ const STATUS_FILTERS: Array<"ALL" | VocabularyStatus> = [
   "REVIEW",
   "RELEARNING",
 ];
-
-const POS_LABEL: Record<Exclude<PartOfSpeech, "OTHER">, string> = {
-  NOUN: "danh từ",
-  VERB: "động từ",
-  ADJECTIVE: "tính từ",
-  ADVERB: "trạng từ",
-  PREPOSITION: "giới từ",
-  CONJUNCTION: "liên từ",
-  PHRASE: "cụm từ",
-};
 
 const FILTER_CHIP_BASE =
   "px-3.5 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all";
@@ -67,6 +61,8 @@ export function VocabularyList({
   onStatusFilterChange,
   onPageChange,
   onAddClick,
+  onImport,
+  onExport,
   onEdit,
   onDelete,
 }: VocabularyListProps) {
@@ -108,14 +104,29 @@ export function VocabularyList({
           variant="outline"
           size="sm"
           className="h-9 text-xs font-semibold gap-1.5 border-border rounded-xl hover:border-primary hover:text-indigo-hover"
+          onClick={onImport}
+          title="Nhập từ file Anki"
+        >
+          <Upload className="size-3.5" />
+          Nhập
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 text-xs font-semibold gap-1.5 border-border rounded-xl hover:border-primary hover:text-indigo-hover"
+          disabled={!onExport}
+          onClick={onExport}
+          title="Xuất các từ đang lọc ra file cho Anki"
         >
           <Download className="size-3.5" />
           Xuất
         </Button>
 
         <Button
+          variant="outline"
           size="sm"
-          className="h-9 text-xs font-semibold gap-1.5 rounded-xl"
+          className="h-9 text-xs font-semibold gap-1.5 border-border rounded-xl hover:border-primary hover:text-indigo-hover"
           onClick={onAddClick}
         >
           <Plus className="size-3.5" strokeWidth={2.5} />
@@ -159,7 +170,11 @@ export function VocabularyList({
         {loading ? (
           <TableSkeleton />
         ) : items.length === 0 ? (
-          <EmptyVocabularyState />
+          search || statusFilter !== "ALL" ? (
+            <div className="py-14 text-center text-sm text-muted-foreground">Không tìm thấy từ phù hợp.</div>
+          ) : (
+            <EmptyVocabularyState />
+          )
         ) : (
           items.map((item) => (
             <TableRow
@@ -177,7 +192,6 @@ export function VocabularyList({
           page={page}
           totalPages={totalPages}
           total={total}
-          filter={statusFilter}
           onPageChange={onPageChange}
         />
       )}
@@ -317,17 +331,19 @@ function PaginationBar({
   page: number;
   totalPages: number;
   total: number;
-  filter: VocabularyStatus | "ALL";
   onPageChange: (page: number) => void;
 }) {
+  // Seven page numbers around the current page.
+  const shown = Math.min(totalPages, 7);
+  const first = Math.max(1, Math.min(page - 3, totalPages - shown + 1));
   return (
     <div className="flex items-center justify-between">
       <span className="text-xs text-ink-3">
         {total} từ
       </span>
       <div className="flex gap-1">
-        {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
-          const p = i + 1;
+        {Array.from({ length: shown }, (_, i) => {
+          const p = first + i;
           return (
             <button
               key={p}
