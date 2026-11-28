@@ -19,6 +19,7 @@ import {
 import { VocabularyStatus } from "@/shared/enums";
 import type { VocabularyItem } from "@/shared/vocabulary/schema";
 import { getDuplicates } from "../lib/duplicates";
+import { ankiFileName, buildAnkiText, downloadText } from "../lib/export-anki";
 import { filterItems } from "../lib/filter-items";
 import { listedDecks } from "../lib/listed-decks";
 
@@ -115,6 +116,11 @@ export function VocabularyPageClient() {
   // Deleting the last word of the last page must not leave an empty page.
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE)));
   const pageItems = filteredItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const handleExport = () => {
+    const paths = new Map(sets.map((set) => [set.id, set.path]));
+    downloadText(ankiFileName(new Date()), buildAnkiText(filteredItems, paths));
+  };
 
   const createItem = useCreateVocabularyMutation();
   const updateItem = useUpdateVocabularyMutation();
@@ -275,6 +281,8 @@ export function VocabularyPageClient() {
             }}
             onPageChange={setPage}
             onAddClick={handleAddClick}
+            // The set list supplies the deck of each word, so wait for it.
+            onExport={filteredItems.length > 0 && setsQuery.isSuccess ? handleExport : undefined}
             onEdit={handleEdit}
             onDelete={handleDelete}
           />

@@ -2,19 +2,10 @@
 
 import { Link } from "react-router";
 import { Button } from "@/client/components/ui/button";
-import type { PartOfSpeech, ReviewRating } from "@/shared/enums";
+import type { ReviewRating } from "@/shared/enums";
 import type { ReviewCard as ReviewCardData } from "@/shared/vocabulary/review-schema";
 import { formatInterval } from "../lib/format-interval";
-
-const POS_LABEL: Record<Exclude<PartOfSpeech, "OTHER">, string> = {
-  NOUN: "danh từ",
-  VERB: "động từ",
-  ADJECTIVE: "tính từ",
-  ADVERB: "trạng từ",
-  PREPOSITION: "giới từ",
-  CONJUNCTION: "liên từ",
-  PHRASE: "cụm từ",
-};
+import { POS_LABEL } from "../lib/part-of-speech";
 
 const RATINGS: Array<{ rating: ReviewRating; label: string; color: string }> = [
   { rating: "AGAIN", label: "Quên", color: "var(--danger)" },

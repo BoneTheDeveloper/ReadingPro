@@ -11,8 +11,9 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { cn } from "@/client/lib/utils";
-import { PartOfSpeech, VocabularyStatus } from "@/shared/enums";
+import { VocabularyStatus } from "@/shared/enums";
 import type { VocabularyItem } from "@/shared/vocabulary/schema";
+import { POS_LABEL } from "../lib/part-of-speech";
 import { STATUS_LABEL, STATUS_STYLE } from "../lib/status-display";
 
 interface VocabularyListProps {
@@ -27,6 +28,8 @@ interface VocabularyListProps {
   onStatusFilterChange: (status: VocabularyStatus | "ALL") => void;
   onPageChange: (page: number) => void;
   onAddClick: () => void;
+  /** Absent while there is nothing to export. */
+  onExport?: () => void;
   onEdit: (item: VocabularyItem) => void;
   onDelete: (id: string) => void;
 }
@@ -38,16 +41,6 @@ const STATUS_FILTERS: Array<"ALL" | VocabularyStatus> = [
   "REVIEW",
   "RELEARNING",
 ];
-
-const POS_LABEL: Record<Exclude<PartOfSpeech, "OTHER">, string> = {
-  NOUN: "danh từ",
-  VERB: "động từ",
-  ADJECTIVE: "tính từ",
-  ADVERB: "trạng từ",
-  PREPOSITION: "giới từ",
-  CONJUNCTION: "liên từ",
-  PHRASE: "cụm từ",
-};
 
 const FILTER_CHIP_BASE =
   "px-3.5 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all";
@@ -67,6 +60,7 @@ export function VocabularyList({
   onStatusFilterChange,
   onPageChange,
   onAddClick,
+  onExport,
   onEdit,
   onDelete,
 }: VocabularyListProps) {
@@ -108,6 +102,9 @@ export function VocabularyList({
           variant="outline"
           size="sm"
           className="h-9 text-xs font-semibold gap-1.5 border-border rounded-xl hover:border-primary hover:text-indigo-hover"
+          disabled={!onExport}
+          onClick={onExport}
+          title="Xuất các từ đang lọc ra file cho Anki"
         >
           <Download className="size-3.5" />
           Xuất
