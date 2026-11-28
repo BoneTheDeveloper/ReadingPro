@@ -20,7 +20,7 @@ owned workspace.
 | [Study &amp; comprehension](docs/Requirements/epic-02-study-comprehension.md) | Generate comprehension questions and flashcards over a passage                    |
 | [Passage chat](docs/Requirements/epic-03-passage-chat.md)                     | Ask a tutor grounded in the passage you are reading                               |
 | [Vocabulary capture](docs/Requirements/epic-04-vocabulary-capture.md)         | Look words up in a built-in dictionary while reading (AI meaning in context on Pro), then save them with their context |
-| [Memorization &amp; review](docs/Requirements/epic-05-memorization-review.md) | Group saved words into sets and review them on an FSRS spaced-repetition schedule |
+| [Memorization &amp; review](docs/Requirements/epic-05-memorization-review.md) | Group saved words into nested sets, exchange them with Anki, and review them on an FSRS spaced-repetition schedule |
 
 
 ## Tech stack

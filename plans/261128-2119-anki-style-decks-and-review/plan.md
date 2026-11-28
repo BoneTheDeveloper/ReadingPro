@@ -1,7 +1,7 @@
 ---
 title: "Anki-style decks, duplicates, export and review screen"
 description: "Nested vocabulary decks, warn-but-allow duplicates, deck picker on save, Anki export, and a richer review screen."
-status: in-progress
+status: completed
 priority: P1
 effort: 5d
 branch: bone/feat/anki-style-decks
@@ -88,7 +88,7 @@ Follow-up: [AI deck generator](../261128-2148-ai-deck-generator/plan.md) replace
 | 4 | [Deck tree UI, save forms, list fixes](phase-04-deck-ui-and-list.md) | 8h | 2, 3 | completed |
 | 5 | [Anki export](phase-05-anki-export.md) | 2h | 2 | completed |
 | 6 | [Review screen](phase-06-review-screen.md) | 6h | 2 | completed |
-| 7 | [Docs and end-to-end check](phase-07-docs-and-verify.md) | 2h | 4, 5, 6, 8 | pending |
+| 7 | [Docs and end-to-end check](phase-07-docs-and-verify.md) | 2h | 4, 5, 6, 8 | completed |
 | 8 | [Import in the export format](phase-08-anki-import.md) | 6h | 2, 3, 5 | completed |
 
 Phases 2 and 3 can run in parallel. Phases 5 and 6 can run in parallel once 2 is

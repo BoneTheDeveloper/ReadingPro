@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Phase 7: Docs and end-to-end check"
-status: pending
+status: completed
 priority: P2
 effort: "2h"
 dependencies: [4, 5, 6, 8]
