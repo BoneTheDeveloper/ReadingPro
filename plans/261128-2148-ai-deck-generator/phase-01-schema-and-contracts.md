@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Phase 1: Schema and contracts"
-status: pending
+status: completed
 priority: P2
 effort: "3h"
 dependencies: []

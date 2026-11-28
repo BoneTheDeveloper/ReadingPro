@@ -1,7 +1,7 @@
 ---
 title: "AI deck generator: themed subdecks and filled-in examples"
 description: "Turn the Pro 'Tự động' set generator from a word mover into an AI step that groups words by topic and writes missing examples."
-status: pending
+status: in-progress
 priority: P2
 effort: 2.5d
 branch: bone/feat/ai-deck-generator
@@ -59,7 +59,7 @@ The user sees a preview and confirms before anything is saved.
 
 | # | Phase | Effort | Depends on | Status |
 |---|---|---|---|---|
-| 1 | [Schema and contracts](phase-01-schema-and-contracts.md) | 3h | Anki plan 1–3 | pending |
+| 1 | [Schema and contracts](phase-01-schema-and-contracts.md) | 3h | Anki plan 1–3 | completed |
 | 2 | [Generator service](phase-02-generator-service.md) | 8h | 1 | pending |
 | 3 | [Generate dialog with preview](phase-03-generate-dialog.md) | 6h | 2, Anki plan 4 | pending |
 | 4 | [Docs and verify](phase-04-docs-and-verify.md) | 2h | 3 | pending |

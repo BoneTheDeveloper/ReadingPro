@@ -52,6 +52,7 @@ function toReviewCard(scheduler: Scheduler, row: CardRow, now: Date): ReviewCard
     dueAt: row.dueAt,
     scheduledDays: row.scheduledDays,
     contextSentence: row.contextSentence,
+    contextTranslation: row.contextTranslation,
     passage: row.passage,
     nextDue: previewNextDue(scheduler, row, now),
   };

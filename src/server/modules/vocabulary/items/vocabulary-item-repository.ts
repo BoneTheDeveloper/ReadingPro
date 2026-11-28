@@ -14,13 +14,16 @@ export type VocabularyItemRow = ScheduleState & {
   createdAt: Date;
   updatedAt: Date;
   contextSentence: string | null;
+  contextTranslation: string | null;
+  contextGenerated: boolean;
   passageId: string | null;
   vocabularySetId: string;
 };
 
 const ITEM_COLUMN_NAMES = [
   "id", "userId", "term", "targetLanguage", "translation", "sourceLanguage", "partofSpeech",
-  "createdAt", "updatedAt", "contextSentence", "difficulty", "dueAt", "lapses",
+  "createdAt", "updatedAt", "contextSentence", "contextTranslation",
+  "contextGenerated", "difficulty", "dueAt", "lapses",
   "lastReviewAt", "learningSteps", "passageId", "reps", "scheduledDays", "stability", "status",
   "vocabularySetId",
 ] as const satisfies readonly (keyof VocabularyItemRow)[];
