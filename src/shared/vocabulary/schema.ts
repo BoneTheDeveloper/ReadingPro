@@ -17,6 +17,10 @@ export const VocabularyInputSchema = z.object({
   /* Where the word was met; stored on the first save only. */
   contextSentence: z.string().trim().min(1).max(1000).optional(),
   passageId: z.string().uuid().optional(),
+  /* The set to file the word in; the default set when absent. */
+  vocabularySetId: z.string().uuid().optional(),
+  /* Saves even when the same term and translation exist already. */
+  allowDuplicate: z.boolean().optional(),
 });
 
 export type VocabularyInput = z.input<typeof VocabularyInputSchema>;
@@ -34,6 +38,7 @@ export const VocabularyItemSchema = z.object({
   lastReviewAt: z.coerce.date().nullable(),
   contextSentence: z.string().nullable(),
   passageId: z.string().uuid().nullable(),
+  vocabularySetId: z.string().uuid(),
   createdAt: z.coerce.date(),
 });
 

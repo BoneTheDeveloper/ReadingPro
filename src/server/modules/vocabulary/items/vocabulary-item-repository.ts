@@ -66,6 +66,22 @@ export async function insertVocabularyItem(
   return rows[0];
 }
 
+/** The user's words with this term and translation, oldest saved first. */
+export async function findItemsByTermAndTranslation(
+  userId: string,
+  term: string,
+  translation: string,
+  db: Queryable = pool,
+): Promise<VocabularyItemRow[]> {
+  const { rows } = await db.query<VocabularyItemRow>(
+    `SELECT ${itemColumns()} FROM "VocabularyItem"
+     WHERE "userId" = $1 AND "term" = $2 AND "translation" = $3
+     ORDER BY "createdAt" ASC`,
+    [userId, term, translation],
+  );
+  return rows;
+}
+
 export async function listVocabularyItemsForUser(
   userId: string,
   db: Queryable = pool,

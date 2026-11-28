@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Phase 3: Duplicate warning and deck on save"
-status: pending
+status: completed
 priority: P1
 effort: "4h"
 dependencies: [1]

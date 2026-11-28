@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { pool } from "@/server/lib/db";
 import { createTestUser, deleteTestUsers } from "@/server/test/users";
 import { createTestPassage } from "@/server/test/passages";
+import { createVocabularySetForUser } from "../sets/vocabulary-set-service";
 import {
   deleteVocabularyItemForUser,
   listVocabularyItemsForUser,
@@ -31,13 +32,45 @@ function word(term: string, extra: { contextSentence?: string; passageId?: strin
 }
 
 describe("vocabulary item service", () => {
-  it("saves a repeat of the same term and translation as a separate word", async () => {
+  it("warns about a repeat save and lists where the word already is", async () => {
     const userId = await newUser();
     const first = await storeVocabularyItemForUser(userId, word("apple"));
-    const again = await storeVocabularyItemForUser(userId, word("apple"));
+    const parent = await createVocabularySetForUser(userId, { name: "Food", itemIds: [] });
+    const set = await createVocabularySetForUser(userId, { name: "Fruit", itemIds: [first.id], parentId: parent.id });
+
+    await expect(storeVocabularyItemForUser(userId, word("apple"))).rejects.toMatchObject({
+      reason: "vocabulary.duplicate",
+      details: {
+        existing: [{ id: first.id, term: "apple", translation: "apple-vi", setPath: "Food::Fruit" }],
+      },
+    });
+    expect(set.itemCount).toBe(1);
+    expect(await listVocabularyItemsForUser(userId)).toHaveLength(1);
+  });
+
+  it("saves a duplicate when asked, as a separate word with its own schedule", async () => {
+    const userId = await newUser();
+    const first = await storeVocabularyItemForUser(userId, word("apple"));
+    await pool.query(`UPDATE "VocabularyItem" SET "status" = 'REVIEW', "reps" = 4 WHERE "id" = $1`, [first.id]);
+
+    const again = await storeVocabularyItemForUser(userId, { ...word("apple"), allowDuplicate: true });
 
     expect(again.id).not.toBe(first.id);
+    expect(again).toMatchObject({ status: "NEW", reps: 0 });
     expect(await listVocabularyItemsForUser(userId)).toHaveLength(2);
+  });
+
+  it("files the word in the named set, which must be the caller's", async () => {
+    const [userId, otherId] = [await newUser(), await newUser()];
+    const mine = await createVocabularySetForUser(userId, { name: "Mine", itemIds: [] });
+    const theirs = await createVocabularySetForUser(otherId, { name: "Theirs", itemIds: [] });
+
+    const saved = await storeVocabularyItemForUser(userId, { ...word("fig"), vocabularySetId: mine.id });
+    expect(saved.vocabularySetId).toBe(mine.id);
+
+    await expect(
+      storeVocabularyItemForUser(userId, { ...word("date"), vocabularySetId: theirs.id }),
+    ).rejects.toMatchObject({ reason: "vocabulary_set.not_found" });
   });
 
   it("rejects a save that names another user's passage", async () => {
