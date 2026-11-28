@@ -80,8 +80,8 @@ beforeEach(() => {
 describe("deck generator service", () => {
   it("rejects a Free user before the model is called", async () => {
     const userId = await newUser("FREE");
+    // Even with too few words, the answer is about the plan.
     await save(userId, "one");
-    await save(userId, "two");
 
     await expect(previewGeneratedDeckForUser(userId, { parentName: "P", size: 10 })).rejects.toMatchObject({
       reason: "plan.pro_required",

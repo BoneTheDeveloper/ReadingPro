@@ -38,7 +38,18 @@ export function CreateDeckDialog({ parentId, onClose }: { parentId?: string; onC
     create.mutate({ name: parsed.data, parentId: parent }, { onSuccess: onClose });
   };
 
-  if (auto) return <GenerateDeckDialog initialName={name} onClose={onClose} />;
+  if (auto) {
+    return (
+      <GenerateDeckDialog
+        initialName={name}
+        onBack={(typed) => {
+          setName(typed);
+          setAuto(false);
+        }}
+        onClose={onClose}
+      />
+    );
+  }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>

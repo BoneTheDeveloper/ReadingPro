@@ -44,6 +44,8 @@ function makeQueryClient() {
       onSettled: () => queryClient.invalidateQueries({ queryKey: ["subscription", "status"] }),
       onError: (err, _v, _c, mutation) => {
         if (handleUnauthorized(err, queryClient)) return;
+        // The user cancelled the request; that is not a failure.
+        if (err instanceof DOMException && err.name === "AbortError") return;
         // Mutations whose caller renders the error inline opt out with
         // meta.silent, so the user never sees the same failure twice.
         if (!mutation.meta?.silent) toast.error(getErrorMessage(err));

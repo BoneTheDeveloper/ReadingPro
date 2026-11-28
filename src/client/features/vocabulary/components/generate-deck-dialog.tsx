@@ -11,6 +11,7 @@ import { subscriptionQueries } from "@/client/features/subscription";
 import { errorText, getErrorMessage } from "@/client/lib/api/error-message";
 import {
   GENERATED_SET_MAX_SIZE,
+  GENERATED_SET_MIN_SIZE,
   SET_NAME_MAX,
   SetNameSchema,
   type GeneratedDeckPreview,
@@ -24,12 +25,18 @@ import { acceptPreview } from "../lib/accept-preview";
 import { POS_LABEL } from "../lib/part-of-speech";
 import { DeckPicker } from "./deck-picker";
 
-const SIZE_MIN = 5;
 const SIZE_DEFAULT = 20;
 const LABEL = "text-xs font-semibold text-muted-foreground";
 
+interface GenerateDeckDialogProps {
+  initialName: string;
+  /** Returns to the plain "new set" form, keeping the name typed here. */
+  onBack: (name: string) => void;
+  onClose: () => void;
+}
+
 /** AI deck generator: choose, wait, look at the proposal, then save it. */
-export function GenerateDeckDialog({ initialName, onClose }: { initialName: string; onClose: () => void }) {
+export function GenerateDeckDialog({ initialName, onBack, onClose }: GenerateDeckDialogProps) {
   const nameId = useId();
   const sourceId = useId();
   const sizeId = useId();
@@ -43,22 +50,28 @@ export function GenerateDeckDialog({ initialName, onClose }: { initialName: stri
   const source = chosenSource ?? sets?.find((set) => set.isDefault)?.id;
 
   const preview = usePreviewGeneratedDeckMutation();
+  // The last proposal received. A retry costs a unit, so one that fails or is
+  // cancelled must leave this one in place.
+  const [proposal, setProposal] = useState<GeneratedDeckPreview>();
   const confirm = useConfirmGeneratedDeckMutation();
   const request = useRef<AbortController | null>(null);
   // Closing the dialog drops a request still in flight.
   useEffect(() => () => request.current?.abort(), []);
 
   const parsedName = SetNameSchema.safeParse(name);
-  const sizeValid = Number.isInteger(size) && size >= SIZE_MIN && size <= GENERATED_SET_MAX_SIZE;
+  const sizeValid = Number.isInteger(size) && size >= GENERATED_SET_MIN_SIZE && size <= GENERATED_SET_MAX_SIZE;
   const canGenerate = parsedName.success && sizeValid && !!source && remaining !== 0;
 
   const generate = () => {
     if (!parsedName.success) return;
     request.current = new AbortController();
-    preview.mutate({
-      input: { parentName: parsedName.data, sourceSetId: source, size },
-      signal: request.current.signal,
-    });
+    preview.mutate(
+      {
+        input: { parentName: parsedName.data, sourceSetId: source, size },
+        signal: request.current.signal,
+      },
+      { onSuccess: setProposal },
+    );
   };
 
   const cancel = () => {
@@ -67,6 +80,7 @@ export function GenerateDeckDialog({ initialName, onClose }: { initialName: stri
   };
 
   const quotaText = remaining === undefined ? "" : `Còn ${remaining}/${quota?.limit} lượt trong kỳ này`;
+  const retryNote = ["“Tạo lại” dùng thêm một lượt.", quotaText && `${quotaText}.`].filter(Boolean).join(" ");
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -83,10 +97,15 @@ export function GenerateDeckDialog({ initialName, onClose }: { initialName: stri
               Huỷ
             </Button>
           </div>
-        ) : preview.data ? (
+        ) : proposal ? (
           <>
-            <Preview preview={preview.data} />
-            <p className="text-xs text-ink-3">“Tạo lại” dùng thêm một lượt. {quotaText}.</p>
+            <Preview preview={proposal} />
+            {preview.error && (
+              <p className="text-sm text-danger" role="alert">
+                {getErrorMessage(preview.error)} Bản xem trước trước đó vẫn còn.
+              </p>
+            )}
+            <p className="text-xs text-ink-3">{retryNote}</p>
             <div className="flex justify-end gap-2">
               <Button
                 variant="outline"
@@ -100,7 +119,7 @@ export function GenerateDeckDialog({ initialName, onClose }: { initialName: stri
               <Button
                 size="sm"
                 disabled={confirm.isPending}
-                onClick={() => confirm.mutate(acceptPreview(preview.data), { onSuccess: onClose })}
+                onClick={() => confirm.mutate(acceptPreview(proposal), { onSuccess: onClose })}
                 className="h-9 rounded-xl gap-1.5"
               >
                 {confirm.isPending && <Loader2 className="size-3.5 animate-spin" />}
@@ -145,12 +164,12 @@ export function GenerateDeckDialog({ initialName, onClose }: { initialName: stri
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={sizeId} className={LABEL}>
-                Số từ ({SIZE_MIN}–{GENERATED_SET_MAX_SIZE})
+                Số từ ({GENERATED_SET_MIN_SIZE}–{GENERATED_SET_MAX_SIZE})
               </Label>
               <Input
                 id={sizeId}
                 type="number"
-                min={SIZE_MIN}
+                min={GENERATED_SET_MIN_SIZE}
                 max={GENERATED_SET_MAX_SIZE}
                 value={size || ""}
                 onChange={(event) => setSize(Number(event.target.value))}
@@ -166,7 +185,10 @@ export function GenerateDeckDialog({ initialName, onClose }: { initialName: stri
             )}
 
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-ink-3">{quotaText}</span>
+              <Button type="button" variant="outline" size="sm" onClick={() => onBack(name)} className="h-9 rounded-xl">
+                Quay lại
+              </Button>
+              <span className="flex-1 text-xs text-ink-3">{quotaText}</span>
               <Button type="submit" size="sm" disabled={!canGenerate} className="h-9 rounded-xl gap-1.5">
                 <Sparkles className="size-3.5" />
                 Tạo bằng AI

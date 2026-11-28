@@ -71,7 +71,12 @@ export function buildDeckPrompt(words: SelectedWord[], parentName: string) {
 
 /** A name a set can have: no path separator, not too long. */
 function groupName(raw: string): string {
-  const name = raw.replace(/::+/g, " ").replace(/\s+/g, " ").trim().slice(0, SET_NAME_MAX).trim();
+  const name = raw
+    .replace(/::+/g, " ")
+    .replace(/\s+/g, " ")
+    .slice(0, SET_NAME_MAX)
+    // A set name cannot start or end with a colon.
+    .replace(/^[:\s]+|[:\s]+$/g, "");
   return name || LEFTOVER_GROUP;
 }
 

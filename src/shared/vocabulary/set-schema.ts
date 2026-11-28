@@ -80,6 +80,7 @@ export type VocabularySetUpdateInput = z.infer<typeof VocabularySetUpdateInputSc
 
 /* AI deck generator: a preview the user confirms. */
 
+export const GENERATED_SET_MIN_SIZE = 5;
 export const GENERATED_SET_MAX_SIZE = 50;
 /** At most five topic groups come back from a preview. */
 const GENERATED_GROUPS_MAX = 5;
@@ -88,7 +89,7 @@ export const VocabularySetGenerateInputSchema = z.object({
   parentName: SetNameSchema,
   /** Where the words come from; the default set when absent. */
   sourceSetId: z.string().uuid().optional(),
-  size: z.number().int().min(1).max(GENERATED_SET_MAX_SIZE),
+  size: z.number().int().min(GENERATED_SET_MIN_SIZE).max(GENERATED_SET_MAX_SIZE),
 });
 
 export type VocabularySetGenerateInput = z.infer<typeof VocabularySetGenerateInputSchema>;

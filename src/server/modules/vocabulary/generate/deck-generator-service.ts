@@ -27,6 +27,12 @@ import { buildDeckPrompt, deckOutputSchema, normalizeGroups, type SelectedWord }
 const MODEL = "openai/gpt-4o-mini";
 const MIN_WORDS = 2;
 
+async function requirePro(userId: string): Promise<void> {
+  if ((await getUserTier(userId)) !== "PRO") {
+    throw new AppError("plan.pro_required", "Generated sets require the Pro tier");
+  }
+}
+
 /** Due words first, then new words, from the set's own words, up to `size`. */
 async function selectWords(userId: string, setId: string, size: number): Promise<SelectedWord[]> {
   const due = await listDueItemIdsInSet(userId, setId, new Date(), size);
@@ -43,6 +49,8 @@ export async function previewGeneratedDeckForUser(
   userId: string,
   input: VocabularySetGenerateInput,
 ): Promise<GeneratedDeckPreview> {
+  // Before anything else, so Free is told it is a Pro feature whatever it asked for.
+  await requirePro(userId);
   if (input.sourceSetId && !(await findSetForUser(userId, input.sourceSetId))) {
     throw new AppError("vocabulary_set.not_found", "VocabularySet not found", { id: input.sourceSetId });
   }
@@ -54,7 +62,6 @@ export async function previewGeneratedDeckForUser(
       found: words.length,
     });
   }
-  // Free has no allowance, so this throws plan.pro_required there.
   await consumeQuota(userId, "set_generate");
 
   const { instructions, prompt } = buildDeckPrompt(words, input.parentName);
@@ -83,9 +90,7 @@ export async function confirmGeneratedDeckForUser(
   userId: string,
   input: GeneratedDeckConfirmInput,
 ): Promise<VocabularySet> {
-  if ((await getUserTier(userId)) !== "PRO") {
-    throw new AppError("plan.pro_required", "Generated sets require the Pro tier");
-  }
+  await requirePro(userId);
   const itemIds = input.groups.flatMap((group) => group.items.map((item) => item.id));
 
   const parentId = await withTransaction(async (tx) => {

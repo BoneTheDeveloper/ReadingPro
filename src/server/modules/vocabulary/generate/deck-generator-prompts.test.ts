@@ -85,6 +85,12 @@ describe("normalizeGroups", () => {
     expect(groups[0].items).toHaveLength(2);
   });
 
+  it("drops a colon at either end of a name", () => {
+    const groups = normalizeGroups({ words: [answer(1, ": Travel:"), answer(2, "Work :"), answer(3, ":")] }, words);
+
+    expect(groups.map((g) => g.name)).toEqual(["Travel", "Work", "Khác"]);
+  });
+
   it("returns at most five groups", () => {
     const many = Array.from({ length: 7 }, (_, i) => word(`w${i}`));
     const groups = normalizeGroups({ words: many.slice(0, 6).map((_, i) => answer(i + 1, `G${i}`)) }, many);
