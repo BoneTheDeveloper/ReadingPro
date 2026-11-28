@@ -2,10 +2,8 @@ import { isUniqueViolation, withTransaction, type Queryable } from "@/server/lib
 import { AppError } from "@/server/lib/errors";
 import { findUserSettings, lockUser } from "@/server/modules/user-settings";
 import type { VocabularyStatus } from "@/shared/enums";
-import { consumeQuota } from "@/server/modules/subscription";
 import {
   type VocabularySet,
-  type VocabularySetGenerateInput,
   type VocabularySetUpdateInput,
 } from "@/shared/vocabulary/set-schema";
 import { toStatusCounts } from "../status-counts";
@@ -18,9 +16,7 @@ import {
   deleteSet,
   findSetForUser,
   listDescendantIds,
-  listDueItemIdsInSet,
   listItemsInSets,
-  listNewItemIdsInSet,
   listSetTree,
   moveItemBetweenSets,
   moveItemsToSet,
@@ -140,28 +136,6 @@ export async function createVocabularySetForUser(
     if (isUniqueViolation(error)) throw nameTaken(input.name);
     throw error;
   }
-}
-
-/**
- * A generated set is an ordinary set filled from the default set: due words
- * first, then new words, up to `size`. Words the user filed elsewhere stay put.
- */
-export async function generateVocabularySetForUser(
-  user: { id: string; tier?: string | null },
-  input: VocabularySetGenerateInput,
-): Promise<VocabularySet> {
-  // Free has no allowance, so this throws plan.pro_required there.
-  await consumeQuota(user.id, "set_generate");
-
-  const defaultSetId = await ensureDefaultSetForUser(user.id);
-
-  const due = await listDueItemIdsInSet(user.id, defaultSetId, new Date(), input.size);
-  const fresh =
-    due.length < input.size
-      ? await listNewItemIdsInSet(user.id, defaultSetId, input.size - due.length)
-      : [];
-
-  return createVocabularySetForUser(user.id, { name: input.name, itemIds: [...due, ...fresh] });
 }
 
 /** A set may move anywhere but into its own subtree; the default set stays on top. */

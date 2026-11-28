@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Phase 2: Generator service"
-status: pending
+status: completed
 priority: P2
 effort: "8h"
 dependencies: [1]

@@ -103,6 +103,33 @@ export async function insertVocabularyItems(
   );
 }
 
+/**
+ * Fills what the word still lacks: a part of speech when it is "other", and an
+ * example only when it has no sentence.
+ */
+export async function applyGeneratedDetails(
+  userId: string,
+  item: {
+    id: string;
+    partofSpeech: PartOfSpeech;
+    contextSentence?: string;
+    contextTranslation?: string;
+  },
+  db: Queryable = pool,
+): Promise<void> {
+  await db.query(
+    `UPDATE "VocabularyItem"
+     SET "partofSpeech" = CASE WHEN "partofSpeech" = 'OTHER' THEN $3::"PartOfSpeech" ELSE "partofSpeech" END,
+         "contextSentence" = COALESCE("contextSentence", $4),
+         "contextTranslation" = CASE WHEN "contextSentence" IS NULL AND $4::text IS NOT NULL
+                                     THEN $5 ELSE "contextTranslation" END,
+         "contextGenerated" = "contextGenerated" OR ("contextSentence" IS NULL AND $4::text IS NOT NULL),
+         "updatedAt" = now()
+     WHERE "userId" = $1 AND "id" = $2`,
+    [userId, item.id, item.partofSpeech, item.contextSentence ?? null, item.contextTranslation ?? null],
+  );
+}
+
 /** Every term and translation the user has saved. */
 export async function listTermTranslationPairs(
   userId: string,

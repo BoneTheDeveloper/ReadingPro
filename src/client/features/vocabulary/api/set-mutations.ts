@@ -7,7 +7,6 @@ import {
   VocabularySetDeleteResponseSchema,
   VocabularySetSchema,
   type VocabularySetCreateInput,
-  type VocabularySetGenerateInput,
   type VocabularySetUpdateInput,
 } from "@/shared/vocabulary/set-schema";
 import { vocabularyQueries } from "./queries";
@@ -24,19 +23,6 @@ export function useCreateVocabularySetMutation() {
     mutationKey: ["vocabulary", "sets", "create"] as const,
     mutationFn: (input: VocabularySetCreateInput) =>
       fetchJson("/api/vocabulary-set", VocabularySetSchema, {
-        method: "POST",
-        headers: JSON_HEADERS,
-        body: JSON.stringify(input),
-      }),
-    onSuccess: useInvalidateVocabulary(),
-  });
-}
-
-export function useGenerateVocabularySetMutation() {
-  return useMutation({
-    mutationKey: ["vocabulary", "sets", "generate"] as const,
-    mutationFn: (input: VocabularySetGenerateInput) =>
-      fetchJson("/api/vocabulary-set/generate", VocabularySetSchema, {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),
