@@ -177,9 +177,6 @@ export function VocabularyPageClient() {
             <h1 className="text-[26px] font-extrabold tracking-tight text-foreground mb-1">
               Từ vựng
             </h1>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Xem lại và quản lý các từ và cụm từ đã lưu.
-            </p>
           </div>
           <Button asChild size="sm" className="h-9 rounded-xl gap-1.5 shrink-0">
             <Link to="/review">
