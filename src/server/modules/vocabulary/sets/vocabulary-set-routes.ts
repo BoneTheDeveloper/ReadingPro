@@ -5,13 +5,17 @@ import {
   addVocabularySetItemsForUser,
   createVocabularySetForUser,
   deleteVocabularySetForUser,
-  generateVocabularySetForUser,
   getVocabularySetForUser,
   listVocabularySetsForUser,
   removeVocabularySetItemForUser,
   updateVocabularySetForUser,
 } from "./vocabulary-set-service";
 import {
+  confirmGeneratedDeckForUser,
+  previewGeneratedDeckForUser,
+} from "../generate/deck-generator-service";
+import {
+  GeneratedDeckConfirmInputSchema,
   VocabularySetCreateInputSchema,
   VocabularySetGenerateInputSchema,
   VocabularySetIdParamSchema,
@@ -31,8 +35,11 @@ export const vocabularySetRoutes = new Hono<AuthEnv>()
     return c.json(set, 201);
   })
   // Before "/:id" so "generate" is never read as a set id.
-  .post("/generate", validate("json", VocabularySetGenerateInputSchema), async (c) => {
-    const set = await generateVocabularySetForUser(c.var.user, c.req.valid("json"));
+  .post("/generate/preview", validate("json", VocabularySetGenerateInputSchema), async (c) => {
+    return c.json(await previewGeneratedDeckForUser(c.var.user.id, c.req.valid("json")));
+  })
+  .post("/generate", validate("json", GeneratedDeckConfirmInputSchema), async (c) => {
+    const set = await confirmGeneratedDeckForUser(c.var.user.id, c.req.valid("json"));
     return c.json(set, 201);
   })
   .get("/:id", validate("param", VocabularySetIdParamSchema), async (c) => {

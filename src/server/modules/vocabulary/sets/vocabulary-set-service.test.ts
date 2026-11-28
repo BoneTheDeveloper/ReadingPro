@@ -7,7 +7,6 @@ import {
   addVocabularySetItemsForUser,
   createVocabularySetForUser,
   deleteVocabularySetForUser,
-  generateVocabularySetForUser,
   getVocabularySetForUser,
   listVocabularySetsForUser,
   removeVocabularySetItemForUser,
@@ -247,36 +246,5 @@ describe("vocabulary set service", () => {
     expect(sets[0]).toMatchObject({ isDefault: true, itemCount: 1, studiedToday: true });
     expect(sets[0].items[0].id).toBe(a);
     expect(sets[1]).toMatchObject({ itemCount: 0, lastStudiedAt: null, studiedToday: false });
-  });
-
-  it("generates a set for Pro users: due words first, then new words", async () => {
-    const free = await newUser("FREE");
-    await expect(
-      generateVocabularySetForUser({ id: free, tier: "FREE" }, { name: "G", size: 2 }),
-    ).rejects.toMatchObject({ reason: "plan.pro_required" });
-
-    const userId = await newUser("PRO");
-    const [new1, new2, dueLate, dueEarly, notDue] = await saveWords(userId, ["n1", "n2", "d1", "d2", "x"]);
-    await pool.query(
-      `UPDATE "VocabularyItem" SET "createdAt" = now() - interval '2 hours' WHERE "id" = $1`,
-      [new1],
-    );
-    await pool.query(
-      `UPDATE "VocabularyItem" SET "status" = 'REVIEW', "dueAt" = now() - interval '1 day' WHERE "id" = $1`,
-      [dueLate],
-    );
-    await pool.query(
-      `UPDATE "VocabularyItem" SET "status" = 'REVIEW', "dueAt" = now() - interval '2 days' WHERE "id" = $1`,
-      [dueEarly],
-    );
-    await pool.query(
-      `UPDATE "VocabularyItem" SET "status" = 'REVIEW', "dueAt" = now() + interval '1 day' WHERE "id" = $1`,
-      [notDue],
-    );
-
-    const set = await generateVocabularySetForUser({ id: userId, tier: "PRO" }, { name: "G", size: 3 });
-
-    expect(set.items.map((i) => i.id).sort()).toEqual([dueEarly, dueLate, new1].sort());
-    expect(await setIdOf(new2)).toBe(await ensureDefaultSetForUser(userId));
   });
 });

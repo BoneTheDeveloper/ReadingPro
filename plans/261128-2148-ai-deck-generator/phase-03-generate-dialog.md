@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Phase 3: Generate dialog with preview"
-status: pending
+status: completed
 priority: P2
 effort: "6h"
 dependencies: [2]

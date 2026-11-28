@@ -52,7 +52,12 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
   }
 
   logger.error({ err: error }, error instanceof AppError ? error.message : "unhandled error");
-  return c.json(INTERNAL_ERROR.toBody(), INTERNAL_ERROR.status);
+  // A failure the server names keeps its reason, so the client can explain it;
+  // the message and details stay in the log.
+  const body = INTERNAL_ERROR.toBody();
+  body.error.reason = appError.reason;
+  body.error.code = ERROR_REASONS[appError.reason].code;
+  return c.json(body, appError.status);
 };
 
 function toAppError(error: Error): AppError {

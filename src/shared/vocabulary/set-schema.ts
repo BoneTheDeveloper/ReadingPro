@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PartOfSpeech } from "@/shared/enums";
 import { VocabularyItemSchema, VocabularyStatusCountsSchema } from "@/shared/vocabulary/schema";
 
 /** Joins the names of a deck path ("IELTS::Unit 1"), so a name cannot contain it. */
@@ -77,14 +78,77 @@ export const VocabularySetUpdateInputSchema = z
 
 export type VocabularySetUpdateInput = z.infer<typeof VocabularySetUpdateInputSchema>;
 
+/* AI deck generator: a preview the user confirms. */
+
+export const GENERATED_SET_MIN_SIZE = 5;
 export const GENERATED_SET_MAX_SIZE = 50;
+/** At most five topic groups come back from a preview. */
+const GENERATED_GROUPS_MAX = 5;
 
 export const VocabularySetGenerateInputSchema = z.object({
-  name: SetNameSchema,
-  size: z.number().int().min(1).max(GENERATED_SET_MAX_SIZE),
+  parentName: SetNameSchema,
+  /** Where the words come from; the default set when absent. */
+  sourceSetId: z.string().uuid().optional(),
+  size: z.number().int().min(GENERATED_SET_MIN_SIZE).max(GENERATED_SET_MAX_SIZE),
 });
 
 export type VocabularySetGenerateInput = z.infer<typeof VocabularySetGenerateInputSchema>;
+
+export const GeneratedDeckPreviewSchema = z.object({
+  parentName: z.string(),
+  groups: z.array(
+    z.object({
+      name: z.string(),
+      items: z.array(
+        z.object({
+          id: z.string().uuid(),
+          term: z.string(),
+          translation: z.string(),
+          partofSpeech: z.nativeEnum(PartOfSpeech),
+          contextSentence: z.string().nullable(),
+          contextTranslation: z.string().nullable(),
+          /** The model wrote this sentence; confirming saves it. */
+          generated: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+});
+
+export type GeneratedDeckPreview = z.infer<typeof GeneratedDeckPreviewSchema>;
+
+export const GeneratedDeckConfirmInputSchema = z
+  .object({
+    parentName: SetNameSchema,
+    groups: z
+      .array(
+        z.object({
+          name: SetNameSchema,
+          items: z
+            .array(
+              z.object({
+                id: z.string().uuid(),
+                partofSpeech: z.nativeEnum(PartOfSpeech),
+                contextSentence: z.string().trim().min(1).max(1000).optional(),
+                contextTranslation: z.string().trim().min(1).max(1000).optional(),
+              }),
+            )
+            .min(1)
+            .max(GENERATED_SET_MAX_SIZE),
+        }),
+      )
+      .min(1)
+      .max(GENERATED_GROUPS_MAX),
+  })
+  .refine(
+    (input) => {
+      const ids = input.groups.flatMap((group) => group.items.map((item) => item.id));
+      return ids.length <= GENERATED_SET_MAX_SIZE && new Set(ids).size === ids.length;
+    },
+    { message: "Each word belongs to one group, up to the size limit" },
+  );
+
+export type GeneratedDeckConfirmInput = z.infer<typeof GeneratedDeckConfirmInputSchema>;
 
 export const VocabularySetItemsInputSchema = z.object({
   itemIds: ItemIdsSchema.min(1),

@@ -11,6 +11,9 @@ const ReviewCardSchema = z.object({
   dueAt: z.coerce.date(),
   scheduledDays: z.number().int().nonnegative(),
   contextSentence: z.string().nullable(),
+  contextTranslation: z.string().nullable(),
+  /** The sentence was written by the generator, not met while reading. */
+  contextGenerated: z.boolean(),
   passage: z.object({ id: z.string().uuid(), title: z.string() }).nullable(),
   nextDue: z.object({
     AGAIN: z.coerce.date(),

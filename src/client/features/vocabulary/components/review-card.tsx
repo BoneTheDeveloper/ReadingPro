@@ -93,6 +93,14 @@ export function ReviewCard({ card, shownAt, flipped, rating, onFlip, onRate }: R
             <div className="text-xl font-semibold text-indigo-hover">{card.translation}</div>
             {card.contextSentence && (
               <p className="text-sm text-muted-foreground leading-relaxed max-w-[52ch] italic">
+                {card.contextGenerated && (
+                  <span
+                    title="Câu ví dụ do AI viết"
+                    className="mr-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold not-italic text-primary"
+                  >
+                    AI
+                  </span>
+                )}
                 “
                 {parts
                   ? parts.map((part, index) =>
@@ -108,12 +116,17 @@ export function ReviewCard({ card, shownAt, flipped, rating, onFlip, onRate }: R
                 ”
               </p>
             )}
+            {card.contextTranslation && (
+              <p className="-mt-1.5 text-sm text-ink-3 max-w-[52ch]">{card.contextTranslation}</p>
+            )}
             {card.passage && (
               <Link
                 to={`/study?passageId=${card.passage.id}`}
                 className="text-xs font-semibold text-primary hover:underline"
               >
-                Từ bài đọc: {card.passage.title || "Không có tiêu đề"}
+                {/* An AI sentence is not from the passage, only the word is. */}
+                {card.contextGenerated ? "Từ này gặp trong bài" : "Từ bài đọc"}:{" "}
+                {card.passage.title || "Không có tiêu đề"}
               </Link>
             )}
           </div>

@@ -39,6 +39,10 @@ export const VocabularyItemSchema = z.object({
   dueAt: z.coerce.date(),
   lastReviewAt: z.coerce.date().nullable(),
   contextSentence: z.string().nullable(),
+  /* Vietnamese for an example sentence the generator wrote. */
+  contextTranslation: z.string().nullable(),
+  /* Whether the generator wrote the sentence, rather than a passage. */
+  contextGenerated: z.boolean(),
   passageId: z.string().uuid().nullable(),
   vocabularySetId: z.string().uuid(),
   createdAt: z.coerce.date(),

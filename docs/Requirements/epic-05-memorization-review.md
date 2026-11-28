@@ -2,8 +2,8 @@
 
 **PRD Solution area:** 5. Memorize them
 
-From the word bank the learner builds word sets — manually, or automatically with a Pro
-subscription — and memorizes them through one-way (English → Vietnamese) spaced repetition,
+From the word bank the learner builds word sets — manually, or with the AI generator on a
+Pro subscription — and memorizes them through one-way (English → Vietnamese) spaced repetition,
 with each word carrying its passage context into review.
 
 Sets work like Anki decks. Sets nest ("IELTS::Unit 1"), and every word is in exactly one set.
@@ -63,28 +63,52 @@ Scenario: Default set
   with ":", and sets nest 5 levels at most.
 - Each set has its own daily new-word limit, editable on the set.
 
-## US-13 · Generate a word set automatically (Pro)
+## US-13 · Generate themed sets with AI (Pro)
 
-As a Pro subscriber, I can create a set in one step instead of picking words by hand.
+As a Pro subscriber, I can have my words sorted into themed sets with examples, instead of
+filing and writing them by hand.
 
 **Acceptance criteria**
 
 ```gherkin
-Scenario: Generate a set
-  Given I am a Pro subscriber with words in my word bank
-  When I ask for a generated set of N words
-  Then the system creates a normal set and moves into it, from my default set,
-    due words first, then NEW words, up to N
+Scenario: Preview
+  Given I am a Pro subscriber with at least 2 due or new words in a source set
+  When I give a parent set name, a source set and a size of 5 to 50 words, and generate
+  Then I see 1 to 5 topic groups holding each chosen word exactly once
+  And each word without a sentence shows a new example marked "AI" with its Vietnamese
+  And nothing is saved yet
+
+Scenario: Save the preview
+  Given a preview
+  When I press "Lưu bộ"
+  Then the parent set and one set per group are created, or reused when they exist
+  And the words move into them
+  And empty example sentences and "other" parts of speech are filled in, all or nothing
+  And a word that has a sentence by then keeps it
+
+Scenario: Cancel or retry
+  When I cancel while it is generating
+  Then nothing is saved
+  When I press "Tạo lại" on a preview
+  Then a new preview is made and counts as another use
+
+Scenario: Not enough words
+  Given fewer than 2 due or new words in the source set
+  Then I am told so, and no quota is used
 
 Scenario: Not Pro
   Given I am on the free tier
-  When I try to generate a set
-  Then the option is not available to me
+  Then the option is not offered, and the API refuses with plan.pro_required
 ```
 
-- A generated set is an ordinary set: it has no special type or status and can be renamed,
-  edited, and deleted like a manual set.
-- Words the learner already filed in another set are not pulled into a generated set.
+- Words are taken from the source set itself, not the sets below it: due words first, then
+  new words. The dialog opens on the default set.
+- Each preview uses one `set_generate` unit (Pro: 30 per month), counted before the model is
+  called and not refunded when the call fails or is cancelled.
+- The model only groups words, writes examples and names a missing part of speech. It cannot
+  add or delete words or change a term or translation. An example that does not contain its
+  term is discarded, so that word stays without one.
+- The new example appears on the review card (blanked on the front) with its translation.
 
 ---
 

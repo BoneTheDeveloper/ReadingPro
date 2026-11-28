@@ -61,6 +61,8 @@ const MESSAGES: Record<ErrorMessageKey, string> = {
   "vocabulary_set.not_found": "Không tìm thấy bộ từ.",
   "vocabulary_set.name_taken": "Đã có bộ từ mang tên này.",
   "vocabulary_set.default_protected": "Bộ từ mặc định không thể xóa hoặc di chuyển.",
+  "vocabulary_set.too_few_words": "Cần ít nhất 2 từ đến hạn hoặc từ mới trong bộ nguồn.",
+  "ai.generation_failed": "AI không tạo được bộ từ. Vui lòng thử lại.",
   "vocabulary_set.too_deep": "Bộ từ chỉ lồng được tối đa 5 cấp.",
   "vocabulary_set.cycle": "Không thể chuyển một bộ vào chính nó hoặc bộ con của nó.",
   "plan.pro_required": "Tính năng này chỉ dành cho gói Pro.",
