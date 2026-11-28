@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Phase 4: Deck tree UI, save forms, list fixes"
-status: pending
+status: completed
 priority: P1
 effort: "8h"
 dependencies: [2, 3]

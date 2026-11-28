@@ -15,8 +15,12 @@ import { Textarea } from "@/client/components/ui/textarea";
 import { PartOfSpeech } from "@/shared/enums";
 import {
   VocabularyUpdateInputSchema,
+  type VocabularyDuplicate,
   type VocabularyItem,
 } from "@/shared/vocabulary/schema";
+import { useDeckSelection } from "../hooks/use-deck-selection";
+import { DeckPicker } from "./deck-picker";
+import { DuplicateWarning } from "./duplicate-warning";
 
 const POS_OPTIONS: Array<{ value: PartOfSpeech; label: string }> = [
   { value: "NOUN", label: "Danh từ" },
@@ -54,8 +58,13 @@ export interface VocabularyFormDialogProps {
   item?: VocabularyItem | null;
   /** Pending flag — wired from the caller's mutation hook. */
   pending?: boolean;
-  /** Submit handler. Receives validated form values; the caller maps to a mutation. */
-  onSubmit: (values: VocabularyFormValues) => void;
+  /** Submit handler. Receives validated form values and, when creating, the set. */
+  onSubmit: (values: VocabularyFormValues & { vocabularySetId?: string }) => void;
+  /** Words already saved with this term and meaning; asks before saving again. */
+  duplicates?: VocabularyDuplicate[] | null;
+  onSaveAnyway: () => void;
+  /** Drops the warning: the user chose not to save, or changed the form. */
+  onDismissDuplicates: () => void;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -65,11 +74,16 @@ export function VocabularyFormDialog({
   item,
   pending = false,
   onSubmit,
+  duplicates,
+  onSaveAnyway,
+  onDismissDuplicates,
   onOpenChange,
 }: VocabularyFormDialogProps) {
   const termId = useId();
   const posId = useId();
   const translationId = useId();
+  const deckId = useId();
+  const [setId, setSetId] = useDeckSelection();
 
   const initialValues: VocabularyFormValues =
     mode === "edit" && item
@@ -117,7 +131,7 @@ export function VocabularyFormDialog({
     }
 
     setErrors({});
-    onSubmit(parsed.data);
+    onSubmit({ ...parsed.data, ...(mode === "create" && { vocabularySetId: setId }) });
   };
 
   return (
@@ -132,7 +146,13 @@ export function VocabularyFormDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+        <form
+          onSubmit={handleSubmit}
+          // A changed form is a different save, so the old warning no longer applies.
+          onChange={() => duplicates && onDismissDuplicates()}
+          className="flex flex-col gap-4"
+          noValidate
+        >
           <div className="flex flex-col gap-1.5">
             <Label
               htmlFor={termId}
@@ -227,6 +247,24 @@ export function VocabularyFormDialog({
             )}
           </div>
 
+          {mode === "create" && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={deckId} className="text-xs font-semibold text-muted-foreground">
+                Bộ từ
+              </Label>
+              <DeckPicker id={deckId} value={setId} onChange={(id) => id && setSetId(id)} disabled={pending} />
+            </div>
+          )}
+
+          {duplicates && (
+            <DuplicateWarning
+              existing={duplicates}
+              pending={pending}
+              onSaveAnyway={onSaveAnyway}
+              onCancel={onDismissDuplicates}
+            />
+          )}
+
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button
               type="button"
@@ -241,7 +279,7 @@ export function VocabularyFormDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={pending}
+              disabled={pending || !!duplicates}
               className="h-9 px-4 rounded-xl text-sm font-semibold gap-1.5"
             >
               {pending && <Loader2 className="size-3.5 animate-spin" />}

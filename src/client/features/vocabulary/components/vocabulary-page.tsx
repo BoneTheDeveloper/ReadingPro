@@ -3,17 +3,14 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { BookOpen, GraduationCap, Library } from "lucide-react";
+import { BookOpen, CheckCircle2, GraduationCap, Library } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { VocabularyList } from "./vocabulary-list";
 import { VocabularySetList } from "./vocabulary-set-list";
 import { VocabularyFormDialog } from "./vocabulary-form-dialog";
 import { VocabularySetDialog } from "./vocabulary-set-dialog";
+import { DeckActionDialog, type DeckAction } from "./deck-action-dialog";
 import { reviewQueries, vocabularyQueries, vocabularySetQueries } from "../api/queries";
-import {
-  useCreateVocabularySetMutation,
-  useGenerateVocabularySetMutation,
-} from "../api/set-mutations";
 import {
   useCreateVocabularyMutation,
   useDeleteVocabularyMutation,
@@ -21,8 +18,11 @@ import {
 } from "../api/mutations";
 import { VocabularyStatus } from "@/shared/enums";
 import type { VocabularyItem } from "@/shared/vocabulary/schema";
-import { useIsPro } from "@/client/features/subscription";
+import { getDuplicates } from "../lib/duplicates";
+import { filterItems } from "../lib/filter-items";
+import { listedDecks } from "../lib/listed-decks";
 
+const PAGE_SIZE = 20;
 
 type ViewTab = "words" | "sets";
 
@@ -43,7 +43,7 @@ function StatCard({
 }) {
   return (
     <div
-      className="relative bg-white border rounded-lg px-5 py-4 overflow-hidden shadow-sm"
+      className="relative bg-white border rounded-lg pl-4 pr-2 py-4 overflow-hidden shadow-sm"
       style={{
         borderColor: `color-mix(in srgb, ${accent} 19%, transparent)`,
         boxShadow: "var(--shadow-card)",
@@ -54,7 +54,7 @@ function StatCard({
         style={{ background: accent }}
       />
       <div
-        className="text-[10px] font-bold uppercase tracking-widest mb-2"
+        className="text-[10px] font-bold uppercase tracking-wide whitespace-nowrap mb-2"
         // Darkened toward the ink so small amber/green labels stay above 4.5:1.
         style={{ color: `color-mix(in srgb, ${accent} 70%, var(--foreground))` }}
       >
@@ -69,15 +69,16 @@ function StatCard({
 }
 
 const STAT_CONFIG: Array<{
-  key: keyof import("@/shared/vocabulary/schema").VocabularyStats;
+  key: keyof import("@/shared/vocabulary/schema").VocabularyStats | "dueToday";
   label: string;
   sublabel: string;
   accent: string;
 }> = [
   { key: "total", label: "Tổng", sublabel: "từ đã lưu", accent: "var(--foreground)" },
+  { key: "dueToday", label: "Đến hạn hôm nay", sublabel: "cần ôn ngay", accent: "var(--success)" },
   { key: "new", label: "Mới", sublabel: "chưa học", accent: "var(--amber)" },
   { key: "learning", label: "Đang học", sublabel: "đang tiến", accent: "var(--primary)" },
-  { key: "review", label: "Đang ôn", sublabel: "ôn theo ngày", accent: "var(--success)" },
+  { key: "review", label: "Ôn định kỳ", sublabel: "ôn theo ngày", accent: "var(--success)" },
   { key: "relearning", label: "Học lại", sublabel: "vừa quên", accent: "var(--coral)" },
 ];
 
@@ -89,6 +90,7 @@ export function VocabularyPageClient() {
   );
   const [activeTab, setActiveTab] = useState<ViewTab>("words");
   const [openSetId, setOpenSetId] = useState<string | null>(null);
+  const [deckAction, setDeckAction] = useState<DeckAction | null>(null);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<VocabularyItem | null>(null);
@@ -97,27 +99,26 @@ export function VocabularyPageClient() {
   const statsQuery = useQuery(vocabularyQueries.stats());
   const setsQuery = useQuery(vocabularySetQueries.list());
   const dueQuery = useQuery(reviewQueries.due());
-  const isPro = useIsPro();
 
   const items = useMemo(() => listQuery.data ?? [], [listQuery.data]);
   const stats = statsQuery.data;
   const total = stats?.total ?? items.length;
   const sets = setsQuery.data ?? [];
-  const dueCount = dueQuery.data?.cards.length ?? 0;
+  const dueCount = dueQuery.data?.dueCount ?? 0;
+  const newCount = dueQuery.data?.newCount ?? 0;
+  const nothingToReview = dueQuery.isSuccess && dueCount + newCount === 0;
 
   const filteredItems = useMemo(
-    () =>
-      statusFilter === "ALL"
-        ? items
-        : items.filter((item) => item.status === statusFilter),
-    [items, statusFilter],
+    () => filterItems(items, search, statusFilter),
+    [items, search, statusFilter],
   );
+  // Deleting the last word of the last page must not leave an empty page.
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE)));
+  const pageItems = filteredItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const createItem = useCreateVocabularyMutation();
   const updateItem = useUpdateVocabularyMutation();
   const deleteItem = useDeleteVocabularyMutation();
-  const createSet = useCreateVocabularySetMutation();
-  const generateSet = useGenerateVocabularySetMutation();
 
   const dialogMode: "create" | "edit" = editingItem ? "edit" : "create";
   const dialogPending =
@@ -126,12 +127,14 @@ export function VocabularyPageClient() {
   const closeDialog = () => {
     setDialogOpen(false);
     setEditingItem(null);
+    createItem.reset();
   };
 
   const handleDialogSubmit = (values: {
     term: string;
     translation: string;
     partofSpeech: VocabularyItem["partofSpeech"];
+    vocabularySetId?: string;
   }) => {
     if (editingItem) {
       updateItem.mutate(
@@ -144,6 +147,7 @@ export function VocabularyPageClient() {
           term: values.term,
           translation: values.translation,
           partofSpeech: values.partofSpeech,
+          vocabularySetId: values.vocabularySetId,
           sourceLanguage: "en",
           targetLanguage: "vi",
         },
@@ -178,17 +182,26 @@ export function VocabularyPageClient() {
               Từ vựng
             </h1>
           </div>
-          <Button asChild size="sm" className="h-9 rounded-xl gap-1.5 shrink-0">
-            <Link to="/review">
-              <GraduationCap className="size-3.5" />
-              Ôn tập
-              {dueCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/25">
-                  {dueCount}
-                </span>
-              )}
-            </Link>
-          </Button>
+          {nothingToReview ? (
+            <Button asChild size="sm" variant="secondary" className="h-9 rounded-xl gap-1.5 shrink-0">
+              <Link to="/review">
+                <CheckCircle2 className="size-3.5" />
+                Đã ôn xong hôm nay
+              </Link>
+            </Button>
+          ) : (
+            <Button asChild size="sm" className="h-9 rounded-xl gap-1.5 shrink-0">
+              <Link to="/review" title={`${dueCount} đến hạn · ${newCount} mới`}>
+                <GraduationCap className="size-3.5" />
+                Ôn tất cả
+                {dueCount > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/25">
+                    {dueCount}
+                  </span>
+                )}
+              </Link>
+            </Button>
+          )}
         </div>
 
         <div
@@ -199,7 +212,7 @@ export function VocabularyPageClient() {
             <StatCard
               key={key}
               label={label}
-              value={stats?.[key] ?? 0}
+              value={key === "dueToday" ? dueCount : (stats?.[key] ?? 0)}
               sublabel={sublabel}
               accent={accent}
             />
@@ -238,17 +251,17 @@ export function VocabularyPageClient() {
                 color: sOn ? "#fff" : "var(--ink-3)",
               }}
             >
-              {sets.length}
+              {listedDecks(sets).length}
             </span>
           </button>
         </div>
 
         {activeTab === "words" && (
           <VocabularyList
-            items={filteredItems}
-            total={total}
-            page={page}
-            pageSize={20}
+            items={pageItems}
+            total={filteredItems.length}
+            page={currentPage}
+            pageSize={PAGE_SIZE}
             search={search}
             statusFilter={statusFilter}
             loading={listQuery.isPending}
@@ -271,12 +284,8 @@ export function VocabularyPageClient() {
           <VocabularySetList
             sets={sets}
             loading={setsQuery.isPending}
-            creating={createSet.isPending}
-            canGenerate={isPro}
-            generating={generateSet.isPending}
-            onCreateSet={(name) => createSet.mutate({ name })}
-            onGenerateSet={(name, size) => generateSet.mutate({ name, size })}
             onOpenSet={setOpenSetId}
+            onAction={setDeckAction}
           />
         )}
       </div>
@@ -286,21 +295,34 @@ export function VocabularyPageClient() {
           key={openSetId}
           setId={openSetId}
           onClose={() => setOpenSetId(null)}
+          onDelete={() => {
+            setDeckAction({ type: "delete", setId: openSetId });
+            setOpenSetId(null);
+          }}
         />
       )}
 
-      <VocabularyFormDialog
-        key={editingItem?.id ?? "new"}
-        open={dialogOpen}
-        mode={dialogMode}
-        item={editingItem}
-        pending={dialogPending}
-        onSubmit={handleDialogSubmit}
-        onOpenChange={(next) => {
-          setDialogOpen(next);
-          if (!next) setEditingItem(null);
-        }}
-      />
+      {deckAction && <DeckActionDialog action={deckAction} onClose={() => setDeckAction(null)} />}
+
+      {/* Mounted only while open, so each opening starts from fresh fields. */}
+      {dialogOpen && (
+        <VocabularyFormDialog
+          open
+          mode={dialogMode}
+          item={editingItem}
+          pending={dialogPending}
+          onSubmit={handleDialogSubmit}
+          duplicates={getDuplicates(createItem.error)}
+          onSaveAnyway={() =>
+            createItem.variables &&
+            createItem.mutate({ ...createItem.variables, allowDuplicate: true }, { onSuccess: closeDialog })
+          }
+          onDismissDuplicates={() => createItem.reset()}
+          onOpenChange={(next) => {
+            if (!next) closeDialog();
+          }}
+        />
+      )}
     </div>
   );
 }

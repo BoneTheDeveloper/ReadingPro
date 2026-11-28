@@ -2,10 +2,10 @@ import { z } from "zod";
 import { VocabularyItemSchema, VocabularyStatusCountsSchema } from "@/shared/vocabulary/schema";
 
 /** Joins the names of a deck path ("IELTS::Unit 1"), so a name cannot contain it. */
-const SET_PATH_SEPARATOR = "::";
-const SET_NAME_MAX = 60;
+export const SET_PATH_SEPARATOR = "::";
+export const SET_NAME_MAX = 60;
 
-const SetNameSchema = z
+export const SetNameSchema = z
   .string()
   .trim()
   .min(1)

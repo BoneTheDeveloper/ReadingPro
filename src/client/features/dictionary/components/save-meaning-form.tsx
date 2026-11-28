@@ -4,7 +4,13 @@ import { useState } from "react";
 import { Bookmark, Check } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
-import { useCreateVocabularyMutation } from "@/client/features/vocabulary";
+import {
+  DeckPicker,
+  DuplicateWarning,
+  getDuplicates,
+  useCreateVocabularyMutation,
+  useDeckSelection,
+} from "@/client/features/vocabulary";
 import { PartOfSpeech } from "@/shared/enums";
 import { PART_OF_SPEECH_LABEL, PART_OF_SPEECH_OPTIONS } from "../lib/part-of-speech";
 import type { MeaningChoice } from "./meaning-choice";
@@ -33,8 +39,10 @@ export function SaveMeaningForm({
   const [text, setText] = useState(choice?.text.slice(0, TRANSLATION_MAX) ?? "");
   const [partOfSpeech, setPartOfSpeech] = useState<PartOfSpeech>(choice?.partOfSpeech ?? defaultPartOfSpeech);
   const createVocabulary = useCreateVocabularyMutation();
+  const [setId, setSetId] = useDeckSelection();
   const term = choice?.term ?? defaultTerm;
   const saved = createVocabulary.isSuccess;
+  const duplicates = getDuplicates(createVocabulary.error);
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
@@ -47,12 +55,14 @@ export function SaveMeaningForm({
       partofSpeech: partOfSpeech,
       ...(contextSentence ? { contextSentence } : {}),
       passageId,
+      vocabularySetId: setId,
     });
   };
 
   const edit = <T,>(setter: (value: T) => void) => (value: T) => {
     setter(value);
-    if (saved) createVocabulary.reset();
+    // What was saved, or warned about, no longer matches the form.
+    if (saved || createVocabulary.isError) createVocabulary.reset();
   };
 
   return (
@@ -67,6 +77,23 @@ export function SaveMeaningForm({
         placeholder="Chạm một nghĩa ở trên hoặc tự nhập"
         aria-label="Nghĩa sẽ lưu"
       />
+      <DeckPicker
+        label="Bộ từ"
+        value={setId}
+        onChange={(id) => id && edit(setSetId)(id)}
+        className="h-9 rounded-md border-input bg-background text-[14px]"
+      />
+      {duplicates && (
+        <DuplicateWarning
+          existing={duplicates}
+          pending={createVocabulary.isPending}
+          onSaveAnyway={() =>
+            createVocabulary.variables &&
+            createVocabulary.mutate({ ...createVocabulary.variables, allowDuplicate: true })
+          }
+          onCancel={() => createVocabulary.reset()}
+        />
+      )}
       <div className="flex items-center gap-2">
         <select
           value={partOfSpeech}
@@ -80,7 +107,7 @@ export function SaveMeaningForm({
             </option>
           ))}
         </select>
-        <Button type="submit" disabled={!text.trim() || createVocabulary.isPending || saved} className="shrink-0 gap-1.5">
+        <Button type="submit" disabled={!text.trim() || createVocabulary.isPending || saved || !!duplicates} className="shrink-0 gap-1.5">
           {saved ? <Check className="size-3.5" /> : <Bookmark className="size-3.5" />}
           {createVocabulary.isPending ? "Đang lưu..." : saved ? "Đã lưu" : "Lưu vào từ vựng"}
         </Button>

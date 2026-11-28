@@ -114,8 +114,9 @@ export function VocabularyList({
         </Button>
 
         <Button
+          variant="outline"
           size="sm"
-          className="h-9 text-xs font-semibold gap-1.5 rounded-xl"
+          className="h-9 text-xs font-semibold gap-1.5 border-border rounded-xl hover:border-primary hover:text-indigo-hover"
           onClick={onAddClick}
         >
           <Plus className="size-3.5" strokeWidth={2.5} />
@@ -159,7 +160,11 @@ export function VocabularyList({
         {loading ? (
           <TableSkeleton />
         ) : items.length === 0 ? (
-          <EmptyVocabularyState />
+          search || statusFilter !== "ALL" ? (
+            <div className="py-14 text-center text-sm text-muted-foreground">Không tìm thấy từ phù hợp.</div>
+          ) : (
+            <EmptyVocabularyState />
+          )
         ) : (
           items.map((item) => (
             <TableRow
@@ -177,7 +182,6 @@ export function VocabularyList({
           page={page}
           totalPages={totalPages}
           total={total}
-          filter={statusFilter}
           onPageChange={onPageChange}
         />
       )}
@@ -317,17 +321,19 @@ function PaginationBar({
   page: number;
   totalPages: number;
   total: number;
-  filter: VocabularyStatus | "ALL";
   onPageChange: (page: number) => void;
 }) {
+  // Seven page numbers around the current page.
+  const shown = Math.min(totalPages, 7);
+  const first = Math.max(1, Math.min(page - 3, totalPages - shown + 1));
   return (
     <div className="flex items-center justify-between">
       <span className="text-xs text-ink-3">
         {total} từ
       </span>
       <div className="flex gap-1">
-        {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
-          const p = i + 1;
+        {Array.from({ length: shown }, (_, i) => {
+          const p = first + i;
           return (
             <button
               key={p}

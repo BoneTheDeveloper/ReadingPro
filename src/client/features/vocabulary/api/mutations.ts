@@ -1,7 +1,9 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { z } from "zod";
+import { getErrorMessage } from "@/client/lib/api/error-message";
 import { fetchJson } from "@/client/lib/api/fetch-json";
 import {
   VocabularyItemSchema,
@@ -11,6 +13,8 @@ import {
   type VocabularyUpdateInput,
 } from "@/shared/vocabulary/schema";
 import { vocabularyQueries } from "./queries";
+import { getDuplicates } from "../lib/duplicates";
+import { writeLastDeck } from "../lib/last-deck";
 
 export function useCreateVocabularyMutation() {
   const queryClient = useQueryClient();
@@ -22,8 +26,15 @@ export function useCreateVocabularyMutation() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
       }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: vocabularyQueries.all() }),
+    // The form shows the duplicate warning itself; other failures are toasted here.
+    meta: { silent: true },
+    onError: (error) => {
+      if (!getDuplicates(error)) toast.error(getErrorMessage(error));
+    },
+    onSuccess: (_item, input) => {
+      if (input.vocabularySetId) writeLastDeck(input.vocabularySetId);
+      return queryClient.invalidateQueries({ queryKey: vocabularyQueries.all() });
+    },
   });
 }
 

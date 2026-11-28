@@ -14,7 +14,6 @@ import { Input } from "@/client/components/ui/input";
 import { vocabularyQueries, vocabularySetQueries } from "../api/queries";
 import {
   useAddVocabularySetItemsMutation,
-  useDeleteVocabularySetMutation,
   useRemoveVocabularySetItemMutation,
   useUpdateVocabularySetMutation,
 } from "../api/set-mutations";
@@ -31,10 +30,12 @@ const FIELD =
 interface VocabularySetDialogProps {
   setId: string;
   onClose: () => void;
+  /** Asks for the confirmation that deleting a set needs. */
+  onDelete: () => void;
 }
 
 /** Rename a set, move saved words into or out of it, or delete it. */
-export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps) {
+export function VocabularySetDialog({ setId, onClose, onDelete }: VocabularySetDialogProps) {
   const detail = useQuery(vocabularySetQueries.detail(setId));
   const bank = useQuery(vocabularyQueries.list());
 
@@ -44,7 +45,6 @@ export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps
   const [search, setSearch] = useState("");
 
   const update = useUpdateVocabularySetMutation();
-  const remove = useDeleteVocabularySetMutation();
   const addItems = useAddVocabularySetItemsMutation();
   const removeItem = useRemoveVocabularySetItemMutation();
 
@@ -71,7 +71,7 @@ export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl rounded-2xl p-6 gap-5" showCloseButton>
         <DialogHeader>
-          <DialogTitle className="text-base font-bold text-foreground">Bộ từ</DialogTitle>
+          <DialogTitle className="text-base font-bold text-foreground">{set ? `Bộ từ: ${set.path}` : "Bộ từ"}</DialogTitle>
         </DialogHeader>
 
         {!set ? (
@@ -132,8 +132,7 @@ export function VocabularySetDialog({ setId, onClose }: VocabularySetDialogProps
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(setId, { onSuccess: onClose })}
+                  onClick={onDelete}
                   className="h-9 rounded-xl gap-1.5 border-border text-danger hover:border-danger hover:text-danger"
                 >
                   <Trash2 className="size-3.5" />

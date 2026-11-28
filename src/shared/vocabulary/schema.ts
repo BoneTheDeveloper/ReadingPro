@@ -46,6 +46,20 @@ export type VocabularyItem = z.infer<typeof VocabularyItemSchema>;
 
 export const VocabularyListResponseSchema = z.array(VocabularyItemSchema);
 
+/* `details` of the `vocabulary.duplicate` error a save can answer with. */
+export const VocabularyDuplicateDetailsSchema = z.object({
+  existing: z.array(
+    z.object({
+      id: z.string().uuid(),
+      term: z.string(),
+      translation: z.string(),
+      setPath: z.string(),
+    }),
+  ),
+});
+
+export type VocabularyDuplicate = z.infer<typeof VocabularyDuplicateDetailsSchema>["existing"][number];
+
 /* Edit form — the fields the user can change on a saved vocabulary item.
    Status is absent on purpose: only the review scheduler writes it. */
 
