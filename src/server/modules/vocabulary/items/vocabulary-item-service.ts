@@ -1,4 +1,6 @@
+import { withTransaction, type Queryable } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
+import { lockUser } from "@/server/modules/user-settings";
 import type {
   VocabularyInputParsed,
   VocabularyItem,
@@ -19,20 +21,12 @@ import {
   type VocabularyItemRow,
 } from "./vocabulary-item-repository";
 
-async function resolveTargetSet(userId: string, setId: string | undefined): Promise<string> {
-  if (!setId) return ensureDefaultSetForUser(userId);
-  if (!(await findSetForUser(userId, setId))) {
-    throw new AppError("vocabulary_set.not_found", "VocabularySet not found", { id: setId });
-  }
-  return setId;
-}
-
 /** Warns, with where the word already is; the client may save again with `allowDuplicate`. */
-async function rejectDuplicate(userId: string, term: string, translation: string): Promise<void> {
-  const matches = await findItemsByTermAndTranslation(userId, term, translation);
+async function rejectDuplicate(userId: string, term: string, translation: string, tx: Queryable): Promise<void> {
+  const matches = await findItemsByTermAndTranslation(userId, term, translation, tx);
   if (matches.length === 0) return;
 
-  const paths = new Map((await listSetTree(userId)).map((set) => [set.id, set.path]));
+  const paths = new Map((await listSetTree(userId, tx)).map((set) => [set.id, set.path]));
   throw new AppError("vocabulary.duplicate", "Term and translation already saved", {
     existing: matches.map((item) => ({
       id: item.id,
@@ -48,20 +42,31 @@ export async function storeVocabularyItemForUser(
   input: VocabularyInputParsed,
 ): Promise<VocabularyItemRow> {
   if (input.passageId) await requireOwnedPassage(userId, input.passageId);
+  const vocabularySetId = input.vocabularySetId ?? (await ensureDefaultSetForUser(userId));
 
-  const vocabularySetId = await resolveTargetSet(userId, input.vocabularySetId);
-  if (!input.allowDuplicate) await rejectDuplicate(userId, input.term, input.translation);
+  return withTransaction(async (tx) => {
+    // User row lock: the set stays until the word is in it, and two saves of
+    // one word cannot both pass the duplicate check.
+    await lockUser(userId, tx);
+    if (!(await findSetForUser(userId, vocabularySetId, tx))) {
+      throw new AppError("vocabulary_set.not_found", "VocabularySet not found", { id: vocabularySetId });
+    }
+    if (!input.allowDuplicate) await rejectDuplicate(userId, input.term, input.translation, tx);
 
-  return insertVocabularyItem({
-    userId,
-    term: input.term,
-    translation: input.translation,
-    sourceLanguage: input.sourceLanguage,
-    targetLanguage: input.targetLanguage,
-    partofSpeech: input.partofSpeech,
-    contextSentence: input.contextSentence ?? null,
-    passageId: input.passageId ?? null,
-    vocabularySetId,
+    return insertVocabularyItem(
+      {
+        userId,
+        term: input.term,
+        translation: input.translation,
+        sourceLanguage: input.sourceLanguage,
+        targetLanguage: input.targetLanguage,
+        partofSpeech: input.partofSpeech,
+        contextSentence: input.contextSentence ?? null,
+        passageId: input.passageId ?? null,
+        vocabularySetId,
+      },
+      tx,
+    );
   });
 }
 

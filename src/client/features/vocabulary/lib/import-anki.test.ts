@@ -77,6 +77,20 @@ describe("parseAnkiText", () => {
     expect(parseAnkiText("﻿sun;mặt trời").rows).toHaveLength(1);
   });
 
+  it("keeps a comma file comma separated when a meaning holds a semicolon", () => {
+    expect(parseAnkiText("delay,trì hoãn; chậm trễ\ncancel,huỷ").rows.map((r) => [r.term, r.translation])).toEqual([
+      ["delay", "trì hoãn; chậm trễ"],
+      ["cancel", "huỷ"],
+    ]);
+    expect(parseAnkiText("sun;mặt trời, nắng").rows[0]).toMatchObject({ term: "sun", translation: "mặt trời, nắng" });
+  });
+
+  it("reads an unmatched or partial quote as text, keeping the later rows", () => {
+    const { rows } = parseAnkiText('say\t"nói\nrun\tchạy\nhello\t"hello" nghĩa là chào');
+
+    expect(rows.map((r) => r.translation)).toEqual(['"nói', "chạy", '"hello" nghĩa là chào']);
+  });
+
   it("treats an unknown part-of-speech label as other", () => {
     const { rows } = parseAnkiText("#html:true\nsun\tmặt trời <i>(thán từ)</i>");
     expect(rows).toEqual([{ term: "sun", translation: "mặt trời", partofSpeech: "OTHER" }]);

@@ -56,7 +56,7 @@ function StatCard({
         style={{ background: accent }}
       />
       <div
-        className="text-[10px] font-bold uppercase tracking-wide whitespace-nowrap mb-2"
+        className="text-[10px] font-bold uppercase tracking-wide mb-2 lg:whitespace-nowrap"
         // Darkened toward the ink so small amber/green labels stay above 4.5:1.
         style={{ color: `color-mix(in srgb, ${accent} 70%, var(--foreground))` }}
       >
@@ -186,7 +186,7 @@ export function VocabularyPageClient() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-background">
-      <div className="mx-auto max-w-[1020px] px-10 py-10 pb-16">
+      <div className="mx-auto max-w-[1020px] px-4 py-6 pb-16 sm:px-10 sm:py-10">
         <div className="mb-7 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-[26px] font-extrabold tracking-tight text-foreground mb-1">
@@ -215,10 +215,7 @@ export function VocabularyPageClient() {
           )}
         </div>
 
-        <div
-          className="grid gap-3 mb-8"
-          style={{ gridTemplateColumns: `repeat(${STAT_CONFIG.length}, 1fr)` }}
-        >
+        <div className="grid grid-cols-3 gap-3 mb-8 lg:grid-cols-6">
           {STAT_CONFIG.map(({ key, label, sublabel, accent }) => (
             <StatCard
               key={key}
@@ -334,8 +331,9 @@ export function VocabularyPageClient() {
             createItem.mutate({ ...createItem.variables, allowDuplicate: true }, { onSuccess: closeDialog })
           }
           onDismissDuplicates={() => createItem.reset()}
+          // Closing mid-save would hide a duplicate warning, so wait for the answer.
           onOpenChange={(next) => {
-            if (!next) closeDialog();
+            if (!next && !dialogPending) closeDialog();
           }}
         />
       )}

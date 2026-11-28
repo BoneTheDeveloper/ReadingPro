@@ -59,7 +59,8 @@ Scenario: Default set
   mark on sets studied today. Sets can be collapsed. The default set is listed only while it
   holds words or sets; it can always be picked when saving. A set counts as studied when any
   of its words was rated, in any review.
-- Names are unique among the sets with the same parent, and cannot contain "::".
+- Names are unique among the sets with the same parent, cannot contain "::" or start or end
+  with ":", and sets nest 5 levels at most.
 - Each set has its own daily new-word limit, editable on the set.
 
 ## US-13 · Generate themed sets with AI (Pro)

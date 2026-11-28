@@ -5,6 +5,8 @@ import type { VocabularyStatus } from "@/shared/enums";
 import {
   type VocabularySet,
   type VocabularySetUpdateInput,
+  SET_MAX_DEPTH,
+  SET_PATH_SEPARATOR,
 } from "@/shared/vocabulary/set-schema";
 import { toStatusCounts } from "../status-counts";
 import { ensureDefaultSetForUser } from "../default-vocabulary-set";
@@ -85,6 +87,18 @@ function setNotFound(id: string) {
   return new AppError("vocabulary_set.not_found", "VocabularySet not found", { id });
 }
 
+/** Levels in a path: "A::B" is two. */
+const depthOf = (path: string) => path.split(SET_PATH_SEPARATOR).length;
+
+/** Throws when a subtree `height` levels tall would not fit under `parentId`. */
+async function requireRoomUnder(userId: string, parentId: string, height: number, db: Queryable): Promise<void> {
+  const parent = (await listSetTree(userId, db)).find((set) => set.id === parentId);
+  if (!parent) throw setNotFound(parentId);
+  if (depthOf(parent.path) + height > SET_MAX_DEPTH) {
+    throw new AppError("vocabulary_set.too_deep", "Sets cannot nest this deep", { parentId });
+  }
+}
+
 async function requireSetForUser(userId: string, id: string, db?: Queryable): Promise<SetRow> {
   const set = await findSetForUser(userId, id, db);
   if (!set) throw setNotFound(id);
@@ -123,10 +137,12 @@ export async function createVocabularySetForUser(
   userId: string,
   input: { name: string; itemIds: string[]; parentId?: string },
 ): Promise<VocabularySet> {
-  if (input.parentId) await requireSetForUser(userId, input.parentId);
   const itemIds = await requireItemsForUser(userId, input.itemIds);
   try {
     const set = await withTransaction(async (tx) => {
+      // User row lock: the parent cannot be moved or deleted meanwhile.
+      await lockUser(userId, tx);
+      if (input.parentId) await requireRoomUnder(userId, input.parentId, 1, tx);
       const created = await createSet(userId, input.name, input.parentId ?? null, tx);
       await moveItemsToSet(userId, itemIds, created.id, tx);
       return created;
@@ -151,12 +167,18 @@ async function requireValidParent(
     });
   }
   await requireSetForUser(userId, parentId, db);
-  if ((await listDescendantIds(userId, set.id, db)).includes(parentId)) {
+  const subtree = await listDescendantIds(userId, set.id, db);
+  if (subtree.includes(parentId)) {
     throw new AppError("vocabulary_set.cycle", "A set cannot be moved into itself", {
       id: set.id,
       parentId,
     });
   }
+  // The set moves with everything below it, so its whole height must fit.
+  const depths = (await listSetTree(userId, db))
+    .filter((other) => subtree.includes(other.id))
+    .map((other) => depthOf(other.path));
+  await requireRoomUnder(userId, parentId, Math.max(...depths) - Math.min(...depths) + 1, db);
 }
 
 export async function updateVocabularySetForUser(
@@ -207,9 +229,13 @@ export async function addVocabularySetItemsForUser(
   id: string,
   itemIds: string[],
 ): Promise<void> {
-  await requireSetForUser(userId, id);
   const owned = await requireItemsForUser(userId, itemIds);
-  await moveItemsToSet(userId, owned, id);
+  await withTransaction(async (tx) => {
+    // User row lock: the set cannot be deleted while words are filed into it.
+    await lockUser(userId, tx);
+    await requireSetForUser(userId, id, tx);
+    await moveItemsToSet(userId, owned, id, tx);
+  });
 }
 
 /** Moves the word back to the default set; a word is never left without a set. */

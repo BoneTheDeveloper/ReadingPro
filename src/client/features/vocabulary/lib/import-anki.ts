@@ -62,9 +62,33 @@ function readHeader(text: string) {
   return { header, offset, line };
 }
 
-function sniffSeparator(text: string): string {
-  const first = text.split("\n", 1)[0];
-  return ["\t", ";", ","].find((separator) => first.includes(separator)) ?? "\t";
+/**
+ * For a file that declares none: a tab if the first line has one, else whichever
+ * of ";" and "," splits more rows; on a tie, the one met first. Terms rarely
+ * hold either, so the first is the separator and the other is punctuation.
+ */
+function sniffSeparator(data: string): string {
+  const first = data.split("\n", 1)[0];
+  if (first.includes("\t")) return "\t";
+  const split = (separator: string) =>
+    readRecords(data, 0, 1, separator).filter((record) => record.fields.length > 1).length;
+  const position = (separator: string) => (first.indexOf(separator) + 1 || Number.MAX_SAFE_INTEGER);
+  const [best] = [";", ","].sort((a, b) => split(b) - split(a) || position(a) - position(b));
+  return split(best) > 0 ? best : "\t";
+}
+
+/**
+ * The end of the quoted field opening at `start`, when it is properly closed:
+ * a quote followed by the separator or the end of the line. Otherwise -1, and
+ * the quote is ordinary text, so one stray quote cannot swallow later rows.
+ */
+function closingQuote(text: string, start: number, separator: string): number {
+  for (let i = start + 1; i < text.length; i++) {
+    if (text[i] !== '"') continue;
+    if (text[i + 1] === '"') i++;
+    else return [separator, "\n", "\r", undefined].includes(text[i + 1]) ? i : -1;
+  }
+  return -1;
 }
 
 /** Splits into records with CSV quoting: a quoted field may hold separators, newlines and "" quotes. */
@@ -72,7 +96,6 @@ function readRecords(text: string, offset: number, startLine: number, separator:
   const records: Array<{ line: number; fields: string[] }> = [];
   let fields: string[] = [];
   let value = "";
-  let quoted = false;
   let atFieldStart = true;
   let line = startLine;
   let recordLine = line;
@@ -87,19 +110,19 @@ function readRecords(text: string, offset: number, startLine: number, separator:
 
   for (let i = offset; i < text.length; i++) {
     const char = text[i];
-    if (char === "\n") line++;
-    if (quoted) {
-      if (char !== '"') value += char;
-      else if (text[i + 1] === '"') value += text[++i];
-      else quoted = false;
-    } else if (char === '"' && atFieldStart) {
-      quoted = true;
+    const close = char === '"' && atFieldStart ? closingQuote(text, i, separator) : -1;
+    if (close >= 0) {
+      const inner = text.slice(i + 1, close);
+      value = inner.replace(/""/g, '"').replace(/\r\n/g, "\n");
+      line += inner.split("\n").length - 1;
       atFieldStart = false;
+      i = close;
     } else if (char === separator) {
       fields.push(value);
       value = "";
       atFieldStart = true;
     } else if (char === "\n") {
+      line++;
       endRecord();
       recordLine = line;
     } else if (char !== "\r") {

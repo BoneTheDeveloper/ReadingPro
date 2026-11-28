@@ -9,7 +9,6 @@ import {
   DuplicateWarning,
   getDuplicates,
   useCreateVocabularyMutation,
-  useDeckSelection,
 } from "@/client/features/vocabulary";
 import { PartOfSpeech } from "@/shared/enums";
 import { PART_OF_SPEECH_LABEL, PART_OF_SPEECH_OPTIONS } from "../lib/part-of-speech";
@@ -26,6 +25,9 @@ interface SaveMeaningFormProps {
   defaultPartOfSpeech?: PartOfSpeech;
   contextSentence: string | null;
   passageId: string;
+  /** The set to save into; held by the parent so picking another meaning keeps it. */
+  setId: string | undefined;
+  onSetChange: (setId: string) => void;
 }
 
 /** The docked save bar: tapping a meaning above fills it; the user can still edit before saving. */
@@ -35,11 +37,12 @@ export function SaveMeaningForm({
   defaultPartOfSpeech = PartOfSpeech.OTHER,
   contextSentence,
   passageId,
+  setId,
+  onSetChange,
 }: SaveMeaningFormProps) {
   const [text, setText] = useState(choice?.text.slice(0, TRANSLATION_MAX) ?? "");
   const [partOfSpeech, setPartOfSpeech] = useState<PartOfSpeech>(choice?.partOfSpeech ?? defaultPartOfSpeech);
   const createVocabulary = useCreateVocabularyMutation();
-  const [setId, setSetId] = useDeckSelection();
   const term = choice?.term ?? defaultTerm;
   const saved = createVocabulary.isSuccess;
   const duplicates = getDuplicates(createVocabulary.error);
@@ -80,7 +83,7 @@ export function SaveMeaningForm({
       <DeckPicker
         label="Bộ từ"
         value={setId}
-        onChange={(id) => id && edit(setSetId)(id)}
+        onChange={(id) => id && edit(onSetChange)(id)}
         className="h-9 rounded-md border-input bg-background text-[14px]"
       />
       {duplicates && (

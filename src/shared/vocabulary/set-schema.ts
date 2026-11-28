@@ -6,12 +6,18 @@ import { VocabularyItemSchema, VocabularyStatusCountsSchema } from "@/shared/voc
 export const SET_PATH_SEPARATOR = "::";
 export const SET_NAME_MAX = 60;
 
+/** Sets nest this deep at most, so every set path can be exported and imported. */
+export const SET_MAX_DEPTH = 5;
+
 export const SetNameSchema = z
   .string()
   .trim()
   .min(1)
   .max(SET_NAME_MAX)
-  .refine((name) => !name.includes(SET_PATH_SEPARATOR), { message: 'A set name cannot contain "::"' });
+  // A colon at either end would merge with the separator: "A:" + "::" + "x".
+  .refine((name) => !name.includes(SET_PATH_SEPARATOR) && !name.startsWith(":") && !name.endsWith(":"), {
+    message: 'A set name cannot contain "::" or start or end with ":"',
+  });
 const ItemIdsSchema = z.array(z.string().uuid()).max(200);
 
 /**
