@@ -54,3 +54,23 @@ export function countRequests(page: Page, method: string, path: string) {
 export async function backToStudio(page: Page) {
   await page.getByRole("button", { name: "Quay lại Studio" }).click();
 }
+
+/** Opens the "Tạo bộ" dialog from the vocabulary page's "Thêm" menu. */
+export async function openCreateDeck(page: Page) {
+  await page.getByRole("button", { name: "Thêm", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Tạo bộ" }).click();
+}
+
+/** Creates test data through the API, as the signed-in account. */
+export async function post(page: Page, path: string, data: object) {
+  const response = await page.request.post(path, { data, headers: { origin: "http://localhost:3000" } });
+  expect(response.ok()).toBe(true);
+  return (await response.json()) as { id: string };
+}
+
+export const wordInput = (term: string, vocabularySetId?: string) => ({
+  term,
+  translation: `${term} nghĩa`,
+  partofSpeech: "NOUN",
+  vocabularySetId,
+});

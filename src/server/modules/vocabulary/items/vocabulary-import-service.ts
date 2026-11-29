@@ -1,41 +1,15 @@
-import { withTransaction, type Queryable } from "@/server/lib/db";
+import { withTransaction } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
 import { lockUser } from "@/server/modules/user-settings";
 import type { VocabularyImportInput, VocabularyImportResult } from "@/shared/vocabulary/import-schema";
-import { SET_PATH_SEPARATOR } from "@/shared/vocabulary/set-schema";
 import { ensureDefaultSetForUser } from "../default-vocabulary-set";
 import { findOrCreateSet, findSetForUser } from "../sets/vocabulary-set-repository";
 import { insertVocabularyItems, listTermTranslationPairs } from "./vocabulary-item-repository";
 
 const pairKey = (row: { term: string; translation: string }) => JSON.stringify([row.term, row.translation]);
 
-/** Walks "A::B::C", making the missing sets; records the paths it made. */
-async function resolveDeck(
-  userId: string,
-  path: string,
-  known: Map<string, string>,
-  created: string[],
-  tx: Queryable,
-): Promise<string> {
-  let parentId: string | null = null;
-  const walked: string[] = [];
-  for (const name of path.split(SET_PATH_SEPARATOR)) {
-    walked.push(name);
-    const current = walked.join(SET_PATH_SEPARATOR);
-    let id = known.get(current);
-    if (!id) {
-      const set: { id: string; created: boolean } = await findOrCreateSet(userId, name, parentId, tx);
-      id = set.id;
-      known.set(current, id);
-      if (set.created) created.push(current);
-    }
-    parentId = id;
-  }
-  return parentId!;
-}
-
 /**
- * Saves the rows as new words in one transaction. Rows go to their deck path,
+ * Saves the rows as new words in one transaction. Rows go to their deck,
  * else to `defaultSetId`. With `duplicates: "skip"`, a term and translation the
  * user has already, or saw earlier in the same file, is left out.
  */
@@ -68,9 +42,13 @@ export async function importVocabularyForUser(
     const decksCreated: string[] = [];
     const filed = [];
     for (const row of rows) {
-      const vocabularySetId = row.deckPath
-        ? await resolveDeck(userId, row.deckPath, known, decksCreated, tx)
-        : fallbackId;
+      let vocabularySetId = row.deckName ? known.get(row.deckName) : fallbackId;
+      if (!vocabularySetId) {
+        const set = await findOrCreateSet(userId, row.deckName!, tx);
+        vocabularySetId = set.id;
+        known.set(row.deckName!, set.id);
+        if (set.created) decksCreated.push(row.deckName!);
+      }
       filed.push({ ...row, contextSentence: row.contextSentence ?? null, vocabularySetId });
     }
     await insertVocabularyItems(userId, filed, tx);

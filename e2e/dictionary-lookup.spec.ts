@@ -49,7 +49,7 @@ test.describe("Free user", () => {
     await page.getByRole("button", { name: "Lưu vào từ vựng" }).click();
     await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
 
-    await page.goto("/vocabulary");
+    await page.goto("/vocabulary/browse");
     await expect(page.getByText("run", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("chạy", { exact: true }).first()).toBeVisible();
   });

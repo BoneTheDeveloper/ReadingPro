@@ -10,6 +10,8 @@ export default [
   layout("routes/dashboard-layout.tsx", [
     route("study", "routes/study/route.tsx"),
     route("vocabulary", "routes/vocabulary.tsx"),
+    route("vocabulary/stats", "routes/vocabulary-stats.tsx"),
+    route("vocabulary/browse", "routes/vocabulary-browse.tsx"),
     route("review", "routes/review.tsx"),
     route("account", "routes/account/layout.tsx", [
       index("routes/account/general.tsx"),

@@ -46,6 +46,12 @@ export const VocabularyItemSchema = z.object({
   passageId: z.string().uuid().nullable(),
   vocabularySetId: z.string().uuid(),
   createdAt: z.coerce.date(),
+  /* Left out of study until switched back on. */
+  suspended: z.boolean(),
+  /* Left out of study until this moment. */
+  buriedUntil: z.coerce.date().nullable(),
+  reps: z.number().int().nonnegative(),
+  lapses: z.number().int().nonnegative(),
 });
 
 export type VocabularyItem = z.infer<typeof VocabularyItemSchema>;
@@ -59,7 +65,7 @@ export const VocabularyDuplicateDetailsSchema = z.object({
       id: z.string().uuid(),
       term: z.string(),
       translation: z.string(),
-      setPath: z.string(),
+      setName: z.string(),
     }),
   ),
 });
@@ -67,13 +73,21 @@ export const VocabularyDuplicateDetailsSchema = z.object({
 export type VocabularyDuplicate = z.infer<typeof VocabularyDuplicateDetailsSchema>["existing"][number];
 
 /* Edit form — the fields the user can change on a saved vocabulary item.
-   Status is absent on purpose: only the review scheduler writes it. */
+   The schedule is absent on purpose: only the scheduler and card actions write it. */
 
-export const VocabularyUpdateInputSchema = z.object({
-  term: TermSchema,
-  translation: TranslationSchema,
-  partofSpeech: z.nativeEnum(PartOfSpeech),
-});
+export const VocabularyUpdateInputSchema = z
+  .object({
+    term: TermSchema,
+    translation: TranslationSchema,
+    partofSpeech: z.nativeEnum(PartOfSpeech),
+    /* Null removes the example sentence. */
+    contextSentence: ContextSentenceSchema.nullable(),
+    vocabularySetId: z.string().uuid(),
+  })
+  .partial()
+  .refine((input) => Object.values(input).some((value) => value !== undefined), {
+    message: "Nothing to update",
+  });
 
 export type VocabularyUpdateInput = z.output<typeof VocabularyUpdateInputSchema>;
 
@@ -81,7 +95,7 @@ export const VocabularyIdParamSchema = z.object({
   id: z.string().uuid(),
 });
 
-/* ── Stats: server rollup by status ──────────────── */
+/* ── Status counts ───────────────────────────────── */
 
 export const VocabularyStatusCountsSchema = z.object({
   new: z.number().int().nonnegative(),
@@ -91,9 +105,3 @@ export const VocabularyStatusCountsSchema = z.object({
 });
 
 export type VocabularyStatusCounts = z.infer<typeof VocabularyStatusCountsSchema>;
-
-export const VocabularyStatsSchema = VocabularyStatusCountsSchema.extend({
-  total: z.number().int().nonnegative(),
-});
-
-export type VocabularyStats = z.infer<typeof VocabularyStatsSchema>;

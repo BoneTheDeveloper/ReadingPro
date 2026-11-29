@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ankiFileName, buildAnkiText } from "./export-anki";
+import { buildAnkiText, exportFileName } from "./export-decks";
 
 const DECKS = new Map([["s1", "IELTS::Unit 1"]]);
 
@@ -50,7 +50,12 @@ describe("buildAnkiText", () => {
     expect(row.split("\t").slice(0, 2)).toEqual(['"#tag"', '"nói ""chào"" <i>(động từ)</i>"']);
   });
 
-  it("names the file after the local date", () => {
-    expect(ankiFileName(new Date(2026, 0, 5, 23, 0))).toBe("readingpro-vocabulary-2026-01-05.txt");
+  it("names the file after the app, the set and the day, keeping the Vietnamese", () => {
+    const date = new Date(2026, 0, 5, 23, 0);
+
+    expect(exportFileName(date, "Mặc định")).toBe("ReadingPro - Mặc định (05-01-2026).txt");
+    expect(exportFileName(date)).toBe("ReadingPro - Tất cả bộ (05-01-2026).txt");
+    expect(exportFileName(date, 'IELTS / "Đọc": 1?')).toBe("ReadingPro - IELTS Đọc 1 (05-01-2026).txt");
+    expect(exportFileName(date, "???")).toBe("ReadingPro - Bộ từ (05-01-2026).txt");
   });
 });

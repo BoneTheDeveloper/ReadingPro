@@ -25,7 +25,7 @@ export function DuplicateWarning({ existing, pending, onSaveAnyway, onCancel }: 
       <ul className="max-h-24 overflow-y-auto">
         {existing.map((item) => (
           <li key={item.id}>
-            Đã có: <b>{item.term}</b> – {item.translation} trong {item.setPath}
+            Đã có: <b>{item.term}</b> – {item.translation} trong {item.setName}
           </li>
         ))}
       </ul>

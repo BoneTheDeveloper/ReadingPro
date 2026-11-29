@@ -87,11 +87,11 @@ describe("review service", () => {
     expect(result.cards[0].nextDue.GOOD.getTime()).toBeGreaterThan(Date.now());
   });
 
-  it("limits new cards to the set's daily limit minus today's first ratings", async () => {
+  it("limits new cards to the daily limit minus today's first ratings, across sets", async () => {
     const userId = await newUser();
     const [a, b] = await saveWords(userId, ["a", "b", "c", "d"]);
     const defaultSetId = await ensureDefaultSetForUser(userId);
-    await pool.query(`UPDATE "VocabularySet" SET "dailyNewLimit" = 2 WHERE "id" = $1`, [defaultSetId]);
+    await pool.query(`UPDATE "User" SET "dailyNewLimit" = 2 WHERE "id" = $1`, [userId]);
 
     expect((await listDueCardsForUser(userId)).cards.map((x) => x.id)).toEqual([a, b]);
 
@@ -119,36 +119,25 @@ describe("review service", () => {
     });
   });
 
-  it("includes subsets, and the chosen set's new limit caps the total", async () => {
+  it("leaves out suspended and buried cards and caps reviews at the daily limit", async () => {
     const userId = await newUser();
-    const [p1, c1, c2, c3, due, outside] = await saveWords(userId, ["p1", "c1", "c2", "c3", "due", "outside"]);
+    const [d1, d2, d3, suspended, buried] = await saveWords(userId, ["d1", "d2", "d3", "s", "b"]);
+    for (const [index, id] of [d1, d2, d3].entries()) await makeDue(id, 3 - index);
+    await pool.query(`UPDATE "VocabularyItem" SET "suspended" = true WHERE "id" = $1`, [suspended]);
+    await pool.query(`UPDATE "VocabularyItem" SET "buriedUntil" = now() + interval '1 hour' WHERE "id" = $1`, [buried]);
+    await pool.query(`UPDATE "User" SET "dailyReviewLimit" = 2 WHERE "id" = $1`, [userId]);
+
+    expect((await listDueCardsForUser(userId)).cards.map((c) => c.id)).toEqual([d1, d2]);
+  });
+
+  it("follows the study order and puts a reset card at the end of the new cards", async () => {
+    const userId = await newUser();
+    const [n1, n2, due] = await saveWords(userId, ["n1", "n2", "due"]);
     await makeDue(due, 1);
-    const parent = await createVocabularySetForUser(userId, { name: "P", itemIds: [p1] });
-    const child = await createVocabularySetForUser(userId, {
-      name: "C",
-      itemIds: [c1, c2, c3, due],
-      parentId: parent.id,
-    });
-    const limit = (id: string, value: number) =>
-      pool.query(`UPDATE "VocabularySet" SET "dailyNewLimit" = $2 WHERE "id" = $1`, [id, value]);
-    await limit(child.id, 2);
+    await pool.query(`UPDATE "User" SET "studyOrder" = 'newFirst' WHERE "id" = $1`, [userId]);
+    await pool.query(`UPDATE "VocabularyItem" SET "requeuedAt" = now() WHERE "id" = $1`, [n1]);
 
-    // The child's own limit applies inside the parent's review.
-    const all = await listDueCardsForUser(userId, parent.id);
-    expect(all.cards.map((x) => x.id)).toEqual([due, p1, c1, c2]);
-    expect(all.cards.map((x) => x.id)).not.toContain(outside);
-
-    await limit(parent.id, 2);
-    expect((await listDueCardsForUser(userId, parent.id)).cards.map((x) => x.id)).toEqual([due, p1, c1]);
-
-    // A card of the child introduced today counts against the parent's limit too.
-    const session = await startReviewSessionForUser(userId, parent.id);
-    await rateCardForUser(userId, session.id, {
-      vocabularyItemId: c1,
-      rating: "EASY",
-      clientReviewId: randomUUID(),
-    });
-    expect((await listDueCardsForUser(userId, parent.id)).newCount).toBe(1);
+    expect((await listDueCardsForUser(userId)).cards.map((c) => c.id)).toEqual([n2, n1, due]);
   });
 
   it("applies a rating once: one log, a new schedule and one counted card", async () => {
@@ -158,7 +147,7 @@ describe("review service", () => {
     const session = await startReviewSessionForUser(userId);
     const rating = { vocabularyItemId: due, rating: "GOOD" as const, clientReviewId: randomUUID() };
 
-    const card = await rateCardForUser(userId, session.id, rating);
+    const { card, undoId } = await rateCardForUser(userId, session.id, rating);
 
     expect(card.id).toBe(due);
     expect(card.dueAt.getTime()).toBeGreaterThan(Date.now());
@@ -166,7 +155,8 @@ describe("review service", () => {
     expect(await cardsReviewed(session.id)).toBe(1);
 
     const resent = await rateCardForUser(userId, session.id, rating);
-    expect(resent.dueAt).toEqual(card.dueAt);
+    expect(resent.card.dueAt).toEqual(card.dueAt);
+    expect(resent.undoId).toBe(undoId);
     expect(await logsFor(due)).toHaveLength(1);
     expect(await cardsReviewed(session.id)).toBe(1);
   });
@@ -182,8 +172,8 @@ describe("review service", () => {
       rateCardForUser(userId, session.id, rating),
     ]);
 
-    expect(first.id).toBe(word);
-    expect(second.id).toBe(word);
+    expect(first.card.id).toBe(word);
+    expect(second.card.id).toBe(word);
     expect(await logsFor(word)).toHaveLength(1);
     expect(await cardsReviewed(session.id)).toBe(1);
   });

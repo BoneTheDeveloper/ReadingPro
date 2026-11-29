@@ -1,170 +1,161 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Button } from "@/client/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/client/components/ui/dialog";
 import { errorText, type ErrorMessageKey } from "@/client/lib/api/error-message";
+import { cn } from "@/client/lib/utils";
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type VocabularyImportInput } from "@/shared/vocabulary/import-schema";
 import { useImportVocabularyMutation } from "../api/mutations";
+import { vocabularyQueries, vocabularySetQueries } from "../api/queries";
 import { useDeckSelection } from "../hooks/use-deck-selection";
 import { parseAnkiText } from "../lib/import-anki";
+import { previewImport } from "../lib/import-preview";
 import { DeckPicker } from "./deck-picker";
+import { FIELD_LABEL, SELECT_CLASS } from "../lib/field-classes";
+import { Modal, ModalActions } from "./modal";
 
-const PREVIEW_ROWS = 20;
-const HEAD = "px-2 py-1.5 text-left text-[10px] font-bold uppercase tracking-widest text-ink-3";
+const DECK_ROW = "grid grid-cols-[minmax(0,1fr)_56px_88px] items-center gap-2.5 px-3 py-2";
 
-type Picked = ReturnType<typeof parseAnkiText>;
+type Picked = ReturnType<typeof parseAnkiText> & { fileName: string };
 
-/** Pick an Anki text file, check what was read, then save it. */
+/** Pick a text file, check which sets it holds, then save its words. */
 export function ImportDialog({ onClose }: { onClose: () => void }) {
-  const [parsed, setParsed] = useState<Picked | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [fileError, setFileError] = useState<ErrorMessageKey | null>(null);
   const [duplicates, setDuplicates] = useState<VocabularyImportInput["duplicates"]>("skip");
   const [setId, setSetId] = useDeckSelection();
+  const sets = useQuery(vocabularySetQueries.list()).data;
+  const saved = useQuery(vocabularyQueries.list()).data;
   const importWords = useImportVocabularyMutation();
-  const result = importWords.data;
+
+  const preview =
+    picked && sets && saved
+      ? previewImport(picked.rows, saved, sets.map((set) => set.name), duplicates)
+      : null;
 
   const pick = async (file: File | undefined) => {
-    setParsed(null);
+    setPicked(null);
     setFileError(null);
-    importWords.reset();
     if (!file) return;
     if (file.size > IMPORT_MAX_BYTES) return setFileError("import.file_too_large");
-    const next = parseAnkiText(await file.text());
-    if (next.rows.length > IMPORT_MAX_ROWS) return setFileError("import.too_many_rows");
-    if (next.rows.length + next.skipped.length === 0) return setFileError("file.empty");
-    setParsed(next);
+    const parsed = parseAnkiText(await file.text());
+    if (parsed.rows.length > IMPORT_MAX_ROWS) return setFileError("import.too_many_rows");
+    if (parsed.rows.length + parsed.skipped.length === 0) return setFileError("file.empty");
+    setPicked({ ...parsed, fileName: file.name });
   };
 
-  const needsDeck = parsed?.rows.some((row) => !row.deckPath);
-
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl rounded-2xl p-6 gap-4 max-h-[90vh] overflow-y-auto" showCloseButton>
-        <DialogHeader>
-          <DialogTitle className="text-base font-bold text-foreground">Nhập từ vựng</DialogTitle>
-        </DialogHeader>
-
-        {result ? (
-          <div className="flex flex-col gap-3 text-sm" role="status">
-            <p className="font-semibold text-foreground">Đã nhập {result.created} từ.</p>
-            <ul className="text-muted-foreground">
-              <li>Bỏ qua {result.skippedDuplicates} từ trùng.</li>
-              <li>
-                Tạo {result.decksCreated.length} bộ mới
-                {result.decksCreated.length > 0 && `: ${result.decksCreated.join(", ")}`}.
-              </li>
-              <li>{parsed?.skipped.length ?? 0} dòng không hợp lệ.</li>
-            </ul>
-            <Button size="sm" onClick={onClose} className="self-end h-9 rounded-xl">
-              Xong
-            </Button>
-          </div>
-        ) : (
-          <>
+    <Modal title="Nhập bộ" onClose={onClose} className="sm:max-w-lg">
+      <form
+        className="flex flex-col gap-3.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!picked || !preview?.total) return;
+          importWords.mutate(
+            { rows: picked.rows, defaultSetId: setId, duplicates },
+            {
+              onSuccess: (result) => {
+                toast.success(`Đã nhập ${result.created} từ, tạo ${result.decksCreated.length} bộ mới`);
+                onClose();
+              },
+            },
+          );
+        }}
+      >
+        {!picked ? (
+          <label className="relative flex cursor-pointer flex-col items-center gap-2 rounded-[8px] border border-dashed border-input bg-panel px-4 py-8 text-center text-sm font-semibold focus-within:ring-2 focus-within:ring-primary">
+            Chọn file
+            <span className="text-xs font-normal text-ink-3">
+              File .txt, tối đa 2 MB và {IMPORT_MAX_ROWS} dòng.
+            </span>
             <input
               type="file"
               accept=".txt,.tsv,.csv,text/plain,text/csv,text/tab-separated-values"
               aria-label="Chọn file để nhập"
               onChange={(event) => void pick(event.target.files?.[0])}
-              className="text-sm file:mr-3 file:rounded-lg file:border file:border-border file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:cursor-pointer"
+              className="absolute size-px opacity-0"
             />
-            <p className="text-xs text-ink-3">
-              File .txt xuất từ ReadingPro hoặc Anki (“Notes in Plain Text”, loại Basic). Tối đa 2 MB và{" "}
-              {IMPORT_MAX_ROWS} dòng. Lịch ôn không được nhập.
-            </p>
-            {fileError && (
-              <p className="text-sm text-danger" role="alert">
-                {errorText(fileError)}
-              </p>
-            )}
+          </label>
+        ) : (
+          <div className="flex items-center gap-2.5 text-sm">
+            <b className="flex-1 wrap-anywhere">{picked.fileName}</b>
+            <Button type="button" variant="outline" size="sm" onClick={() => setPicked(null)} className="h-8 rounded-[8px]">
+              Đổi file
+            </Button>
+          </div>
+        )}
+        {fileError && (
+          <p className="text-sm text-danger" role="alert">
+            {errorText(fileError)}
+          </p>
+        )}
 
-            {parsed && (
-              <>
-                <div className="text-sm text-muted-foreground">
-                  <b className="text-foreground">{parsed.rows.length}</b> dòng hợp lệ ·{" "}
-                  <b className="text-foreground">{parsed.skipped.length}</b> dòng bỏ qua
+        {picked && picked.skipped.length > 0 && (
+          <ul className="max-h-24 overflow-y-auto rounded-[8px] border border-border px-3 py-2 text-xs text-danger">
+            {picked.skipped.map(({ line, reason }) => (
+              <li key={line}>
+                Dòng {line}: {errorText(reason)}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {preview && (
+          <>
+            {preview.decks.length > 0 && (
+              <div className="max-h-56 shrink-0 overflow-y-auto rounded-[8px] border border-border">
+                <div className={cn(DECK_ROW, "border-b border-border bg-panel text-xs font-bold text-muted-foreground")}>
+                  <span>Bộ trong file</span>
+                  <span className="text-right">Số từ</span>
+                  <span />
                 </div>
-                {parsed.skipped.length > 0 && (
-                  <ul className="max-h-24 overflow-y-auto rounded-xl border border-border px-3 py-2 text-xs text-danger">
-                    {parsed.skipped.map(({ line, reason }) => (
-                      <li key={line}>
-                        Dòng {line}: {errorText(reason)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {parsed.rows.length > 0 && (
-                  <div className="max-h-56 shrink-0 overflow-y-auto rounded-xl border border-border">
-                    <table className="w-full table-fixed text-xs">
-                      <thead className="sticky top-0 bg-panel">
-                        <tr>
-                          <th className={HEAD}>Từ</th>
-                          <th className={HEAD}>Nghĩa</th>
-                          <th className={HEAD}>Bộ</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {parsed.rows.slice(0, PREVIEW_ROWS).map((row, index) => (
-                          <tr key={index} className="border-t border-border">
-                            <td className="truncate px-2 py-1.5 font-semibold text-foreground">{row.term}</td>
-                            <td className="truncate px-2 py-1.5 text-muted-foreground">{row.translation}</td>
-                            <td className="truncate px-2 py-1.5 text-ink-3">{row.deckPath ?? "—"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                {preview.decks.map((deck) => (
+                  <div key={deck.name} className={cn(DECK_ROW, "border-b border-border text-sm last:border-b-0")}>
+                    <span className="wrap-anywhere">{deck.name}</span>
+                    <span className="text-right tabular-nums">{deck.count}</span>
+                    <span
+                      className={cn(
+                        "justify-self-end rounded px-2 py-0.5 text-xs font-semibold",
+                        deck.exists ? "bg-muted text-muted-foreground" : "bg-primary/10 text-indigo-hover",
+                      )}
+                    >
+                      {deck.exists ? "Đã có" : "Tạo mới"}
+                    </span>
                   </div>
-                )}
-
-                {needsDeck && (
-                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-muted-foreground">
-                    Bộ cho các dòng không ghi bộ
-                    <DeckPicker value={setId} onChange={(id) => id && setSetId(id)} />
-                  </label>
-                )}
-
-                <fieldset className="flex gap-4 text-sm">
-                  <legend className="sr-only">Từ trùng</legend>
-                  {(
-                    [
-                      ["skip", "Bỏ qua từ trùng"],
-                      ["allow", "Vẫn thêm"],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label key={value} className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="duplicates"
-                        checked={duplicates === value}
-                        onChange={() => setDuplicates(value)}
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </fieldset>
-
-                <div className="flex justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={onClose} className="h-9 rounded-xl">
-                    Huỷ
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={parsed.rows.length === 0 || importWords.isPending}
-                    onClick={() => importWords.mutate({ rows: parsed.rows, defaultSetId: setId, duplicates })}
-                    className="h-9 rounded-xl gap-1.5"
-                  >
-                    {importWords.isPending && <Loader2 className="size-3.5 animate-spin" />}
-                    Nhập
-                  </Button>
-                </div>
-              </>
+                ))}
+              </div>
             )}
+            <div className="grid grid-cols-2 gap-3">
+              {preview.withoutDeck > 0 && (
+                <label className={FIELD_LABEL}>
+                  {preview.withoutDeck} từ không ghi bộ, đưa vào
+                  <DeckPicker value={setId} onChange={setSetId} />
+                </label>
+              )}
+              <label className={FIELD_LABEL}>
+                {preview.dupes} từ đã có
+                <select
+                  className={SELECT_CLASS}
+                  value={duplicates}
+                  onChange={(e) => setDuplicates(e.target.value as VocabularyImportInput["duplicates"])}
+                >
+                  <option value="skip">Bỏ qua</option>
+                  <option value="allow">Vẫn thêm bản trùng</option>
+                </select>
+              </label>
+            </div>
           </>
         )}
-      </DialogContent>
-    </Dialog>
+
+        <ModalActions
+          confirm={preview ? `Nhập ${preview.total} từ` : "Nhập"}
+          onClose={onClose}
+          disabled={!preview?.total}
+          pending={importWords.isPending}
+        />
+      </form>
+    </Modal>
   );
 }

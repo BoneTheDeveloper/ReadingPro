@@ -5,6 +5,7 @@ import { fetchJson, isApiError } from "@/client/lib/api/fetch-json";
 import {
   ReviewRatingResponseSchema,
   ReviewSessionSchema,
+  ReviewUndoResponseSchema,
   type ReviewRatingInput,
 } from "@/shared/vocabulary/review-schema";
 
@@ -32,6 +33,18 @@ export function useRateCardMutation() {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),
+      }),
+  });
+}
+
+export function useUndoMutation() {
+  return useMutation({
+    mutationKey: ["vocabulary", "review", "undo"] as const,
+    mutationFn: ({ sessionId, undoId }: { sessionId: string; undoId: string }) =>
+      fetchJson(`/api/review/sessions/${sessionId}/undo`, ReviewUndoResponseSchema, {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ undoId }),
       }),
   });
 }

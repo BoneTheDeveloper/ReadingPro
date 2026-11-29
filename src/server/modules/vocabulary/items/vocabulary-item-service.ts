@@ -4,16 +4,12 @@ import { lockUser } from "@/server/modules/user-settings";
 import type {
   VocabularyInputParsed,
   VocabularyItem,
-  VocabularyStats,
   VocabularyUpdateInput,
 } from "@/shared/vocabulary/schema";
 import { requireOwnedPassage } from "@/server/modules/passage";
 import { ensureDefaultSetForUser } from "../default-vocabulary-set";
-import { findSetForUser, listSetTree } from "../sets/vocabulary-set-repository";
-import { toStatusCounts } from "../status-counts";
+import { findSetForUser, listSetsForUser } from "../sets/vocabulary-set-repository";
 import {
-  countVocabularyItemsByStatus,
-  deleteVocabularyItem,
   findItemsByTermAndTranslation,
   listVocabularyItemsForUser as listItemRows,
   updateVocabularyItem,
@@ -26,13 +22,13 @@ async function rejectDuplicate(userId: string, term: string, translation: string
   const matches = await findItemsByTermAndTranslation(userId, term, translation, tx);
   if (matches.length === 0) return;
 
-  const paths = new Map((await listSetTree(userId, tx)).map((set) => [set.id, set.path]));
+  const names = new Map((await listSetsForUser(userId, tx)).map((set) => [set.id, set.name]));
   throw new AppError("vocabulary.duplicate", "Term and translation already saved", {
     existing: matches.map((item) => ({
       id: item.id,
       term: item.term,
       translation: item.translation,
-      setPath: paths.get(item.vocabularySetId) ?? "",
+      setName: names.get(item.vocabularySetId) ?? "",
     })),
   });
 }
@@ -74,30 +70,24 @@ export async function listVocabularyItemsForUser(userId: string): Promise<Vocabu
   return listItemRows(userId);
 }
 
-export async function deleteVocabularyItemForUser(userId: string, id: string): Promise<void> {
-  const deleted = await deleteVocabularyItem(userId, id);
-  if (!deleted) throw new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
-}
-
+/** A word may move to another of the caller's sets. */
 export async function updateVocabularyItemForUser(
   userId: string,
   id: string,
   input: VocabularyUpdateInput,
 ): Promise<VocabularyItem> {
-  const updated = await updateVocabularyItem(userId, id, {
-    term: input.term,
-    translation: input.translation,
-    partofSpeech: input.partofSpeech,
+  const updated = await withTransaction(async (tx) => {
+    if (input.vocabularySetId) {
+      // User row lock: the set stays until the word is in it.
+      await lockUser(userId, tx);
+      if (!(await findSetForUser(userId, input.vocabularySetId, tx))) {
+        throw new AppError("vocabulary_set.not_found", "VocabularySet not found", {
+          id: input.vocabularySetId,
+        });
+      }
+    }
+    return updateVocabularyItem(userId, id, input, tx);
   });
   if (!updated) throw new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
   return updated;
-}
-
-export async function listVocabularyStatsForUser(userId: string): Promise<VocabularyStats> {
-  const counts = toStatusCounts(await countVocabularyItemsByStatus(userId));
-
-  return {
-    ...counts,
-    total: counts.new + counts.learning + counts.review + counts.relearning,
-  };
 }

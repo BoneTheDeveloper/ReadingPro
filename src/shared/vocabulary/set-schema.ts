@@ -2,12 +2,9 @@ import { z } from "zod";
 import { PartOfSpeech } from "@/shared/enums";
 import { VocabularyItemSchema, VocabularyStatusCountsSchema } from "@/shared/vocabulary/schema";
 
-/** Joins the names of a deck path ("IELTS::Unit 1"), so a name cannot contain it. */
+/** Separates deck paths in Anki files ("IELTS::Unit 1"), so a name cannot contain it. */
 export const SET_PATH_SEPARATOR = "::";
 export const SET_NAME_MAX = 60;
-
-/** Sets nest this deep at most, so every set path can be exported and imported. */
-export const SET_MAX_DEPTH = 5;
 
 export const SetNameSchema = z
   .string()
@@ -21,32 +18,29 @@ export const SetNameSchema = z
 const ItemIdsSchema = z.array(z.string().uuid()).max(200);
 
 /**
- * A set is a name plus the words filed in it; a word is in exactly one set, and
- * sets nest like Anki decks. Every set looks the same whether it was built by
- * hand or generated; progress is counted from member statuses on read.
+ * A set is a name plus the words filed in it; a word is in exactly one set.
+ * Every set looks the same whether it was built by hand or generated; progress
+ * is counted from member statuses on read.
  */
 export const VocabularySetSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
-  parentId: z.string().uuid().nullable(),
-  /** The names from the top-level set down to this one, e.g. "IELTS::Unit 1". */
-  path: z.string(),
-  /** The set new words land in; it cannot be deleted. */
+  /** The set new words land in when none is picked. */
   isDefault: z.boolean(),
-  /** New words of this set that may be introduced per day. */
-  dailyNewLimit: z.number().int().nonnegative(),
   createdAt: z.coerce.date(),
   /** Most recent rating of any word in this set, from any review; null if never studied. */
   lastStudiedAt: z.coerce.date().nullable(),
   /** Whether that rating falls in the user's current local day. */
   studiedToday: z.boolean(),
   itemCount: z.number().int().nonnegative(),
-  /** Status counts of this set's own words. */
+  /** Status counts of this set's words. */
   progress: VocabularyStatusCountsSchema,
-  /** Own studied words whose review time has come. */
-  dueCount: z.number().int().nonnegative(),
-  /** The same counts summed over this set and every set below it. */
-  totals: VocabularyStatusCountsSchema.extend({ due: z.number().int().nonnegative() }),
+  /** Cards waiting today, within what is left of the daily limits. */
+  today: z.object({
+    new: z.number().int().nonnegative(),
+    learning: z.number().int().nonnegative(),
+    due: z.number().int().nonnegative(),
+  }),
   items: z.array(VocabularyItemSchema),
 });
 
@@ -57,24 +51,11 @@ export const VocabularySetListResponseSchema = z.array(VocabularySetSchema);
 export const VocabularySetCreateInputSchema = z.object({
   name: SetNameSchema,
   itemIds: ItemIdsSchema.default([]),
-  parentId: z.string().uuid().optional(),
 });
 
 export type VocabularySetCreateInput = z.input<typeof VocabularySetCreateInputSchema>;
 
-export const SET_DAILY_NEW_LIMIT_MAX = 999;
-
-export const VocabularySetUpdateInputSchema = z
-  .object({
-    name: SetNameSchema,
-    dailyNewLimit: z.number().int().min(0).max(SET_DAILY_NEW_LIMIT_MAX),
-    /** Moves the set under this one; null moves it to the top level. */
-    parentId: z.string().uuid().nullable(),
-  })
-  .partial()
-  .refine((input) => Object.values(input).some((value) => value !== undefined), {
-    message: "Nothing to update",
-  });
+export const VocabularySetUpdateInputSchema = z.object({ name: SetNameSchema });
 
 export type VocabularySetUpdateInput = z.infer<typeof VocabularySetUpdateInputSchema>;
 
@@ -155,7 +136,7 @@ export const VocabularySetItemsInputSchema = z.object({
 });
 
 export const VocabularySetDeleteResponseSchema = z.object({
-  /** Words removed with the set and the sets below it. */
+  /** Words removed with the set. */
   deletedWords: z.number().int().nonnegative(),
 });
 
@@ -165,3 +146,6 @@ export const VocabularySetItemParamSchema = z.object({
   id: z.string().uuid(),
   itemId: z.string().uuid(),
 });
+
+/** The sets a confirmed generated deck filed words into. */
+export const GeneratedDeckResultSchema = z.array(VocabularySetSchema);

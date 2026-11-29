@@ -21,6 +21,7 @@ import {
   useConfirmGeneratedDeckMutation,
   usePreviewGeneratedDeckMutation,
 } from "../api/set-mutations";
+import { flattenDeckPath } from "@/shared/vocabulary/deck-name";
 import { acceptPreview } from "../lib/accept-preview";
 import { POS_LABEL } from "../lib/part-of-speech";
 import { DeckPicker } from "./deck-picker";
@@ -136,11 +137,11 @@ export function GenerateDeckDialog({ initialName, onBack, onClose }: GenerateDec
             }}
           >
             <p className="text-sm text-muted-foreground">
-              AI chia từ thành các bộ con theo chủ đề và viết ví dụ cho từ chưa có câu. Bạn xem trước rồi mới lưu.
+              AI chia từ thành các bộ theo chủ đề và viết ví dụ cho từ chưa có câu. Bạn xem trước rồi mới lưu.
             </p>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={nameId} className={LABEL}>
-                Tên bộ cha
+                Tên chủ đề
               </Label>
               <Input
                 id={nameId}
@@ -209,7 +210,7 @@ function Preview({ preview }: { preview: GeneratedDeckPreview }) {
         <details key={group.name} open className="group shrink-0 rounded-xl border border-border">
           <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-sm font-bold text-foreground">
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
-            {preview.parentName}::{group.name}
+            {flattenDeckPath(`${preview.parentName}::${group.name}`)}
             <span className="font-normal text-ink-3">· {group.items.length} từ</span>
           </summary>
           <ul className="divide-y divide-border border-t border-border">

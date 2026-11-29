@@ -1,31 +1,27 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_ACCOUNTS, seedTestAccounts } from "./test-accounts.ts";
-import { openStudy, signIn, translateWord } from "./support.ts";
+import { openCreateDeck, openStudy, post, signIn, translateWord, wordInput as word } from "./support.ts";
 
 test.beforeEach(async ({ page }) => {
   await seedTestAccounts();
   await signIn(page, TEST_ACCOUNTS.free);
 });
 
-async function post(page: Page, path: string, data: object) {
-  const response = await page.request.post(path, { data, headers: { origin: "http://localhost:3000" } });
-  expect(response.ok()).toBe(true);
-  return (await response.json()) as { id: string };
-}
+const row = (page: Page, name: string) =>
+  page.getByTestId("deck-row").filter({ has: page.getByRole("link", { name, exact: true }) });
 
-const word = (term: string, vocabularySetId?: string) => ({
-  term,
-  translation: `${term} nghĩa`,
-  partofSpeech: "NOUN",
-  vocabularySetId,
-});
+const menu = async (page: Page, button: string, item: string) => {
+  await page.getByRole("button", { name: button, exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+};
 
 test("a duplicate save warns, then saves a second copy when asked", async ({ page }) => {
   await post(page, "/api/vocabulary", word("harbour"));
   await page.goto("/vocabulary");
-  await page.getByRole("button", { name: "Thêm từ" }).click();
+  await menu(page, "Thêm", "Thêm từ");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: "Từ vựng" }).fill("harbour");
+  await dialog.getByRole("textbox", { name: "Từ", exact: true }).fill("harbour");
   await dialog.getByRole("textbox", { name: "Nghĩa" }).fill("harbour nghĩa");
   await dialog.getByRole("button", { name: "Thêm", exact: true }).click();
 
@@ -33,21 +29,63 @@ test("a duplicate save warns, then saves a second copy when asked", async ({ pag
   await dialog.getByRole("button", { name: "Vẫn lưu" }).click();
 
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText("harbour", { exact: true })).toHaveCount(2);
+  await expect(row(page, "Mặc định")).toContainText("2");
 });
 
-test("studying a deck includes its subdecks and nothing else", async ({ page }) => {
-  const parent = await post(page, "/api/vocabulary-set", { name: "Travel" });
-  const child = await post(page, "/api/vocabulary-set", { name: "Airport", parentId: parent.id });
-  await post(page, "/api/vocabulary", word("gate", child.id));
-  await post(page, "/api/vocabulary", word("ticket", parent.id));
-  await post(page, "/api/vocabulary", word("outside"));
+test("creates, renames and deletes a deck", async ({ page }) => {
+  await page.goto("/vocabulary");
+  await openCreateDeck(page);
+  await page.getByRole("dialog").getByLabel("Tên bộ").fill("Travel");
+  await page.getByRole("dialog").getByRole("button", { name: "Tạo", exact: true }).click();
+  await expect(row(page, "Travel")).toBeVisible();
 
-  await page.goto("/vocabulary?tab=sets");
-  const row = page.getByTestId("deck-row").filter({ has: page.getByRole("button", { name: "Travel", exact: true }) });
-  await row.getByRole("link", { name: "Ôn tập" }).click();
+  await menu(page, "Tác vụ cho bộ Travel", "Đổi tên");
+  await page.getByRole("dialog").getByLabel("Tên bộ").fill("Mặc định");
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Đã có bộ cùng tên.");
+  await page.getByRole("dialog").getByLabel("Tên bộ").fill("Journeys");
+  await page.getByRole("dialog").getByRole("button", { name: "Lưu" }).click();
+  await expect(row(page, "Journeys")).toBeVisible();
 
-  await expect(page.getByText("0 thẻ đến hạn · 2 thẻ mới")).toBeVisible();
+  await menu(page, "Tác vụ cho bộ Journeys", "Xoá");
+  await page.getByRole("dialog").getByRole("button", { name: "Xoá bộ" }).click();
+  await expect(row(page, "Journeys")).toHaveCount(0);
+
+});
+
+test("deleting every deck leaves an empty default one", async ({ page }) => {
+  await post(page, "/api/vocabulary", word("harbour"));
+  await page.goto("/vocabulary");
+  await expect(row(page, "Mặc định")).toContainText("1");
+  await expect(page.getByRole("link", { name: "Học tất cả" })).toHaveCount(0);
+
+  await menu(page, "Tác vụ cho bộ Mặc định", "Xoá");
+  await page.getByRole("dialog").getByRole("button", { name: "Xoá bộ" }).click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("deck-row")).toHaveCount(1);
+  await expect(row(page, "Mặc định")).not.toContainText("1");
+});
+
+test("imports nested deck names as flat ones and exports one deck", async ({ page }) => {
+  await page.goto("/vocabulary");
+  await menu(page, "Thêm", "Nhập bộ");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Chọn file để nhập").setInputFiles({
+    name: "words.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("#separator:tab\n#deck column:3\ngate\tcổng\tTravel::Airport\n"),
+  });
+  await expect(dialog.getByText("Travel - Airport")).toBeVisible();
+  await expect(dialog.getByText("Tạo mới")).toBeVisible();
+  await dialog.getByRole("button", { name: "Nhập 1 từ" }).click();
+  await expect(row(page, "Travel - Airport")).toContainText("1");
+
+  await menu(page, "Tác vụ cho bộ Travel - Airport", "Xuất bộ");
+  const download = page.waitForEvent("download");
+  await page.getByRole("dialog").getByRole("button", { name: "Xuất file" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^ReadingPro - Travel - Airport \(\d{2}-\d{2}-\d{4}\)\.txt$/);
+  expect(await readFile(await file.path(), "utf8")).toContain("Travel - Airport");
 });
 
 test("the picked set survives tapping another meaning", async ({ page }) => {
@@ -62,17 +100,4 @@ test("the picked set survives tapping another meaning", async ({ page }) => {
   await expect(page.getByLabel("Nghĩa sẽ lưu")).toHaveValue("chạy");
 
   await expect(picker.locator("option:checked")).toHaveText("Picked");
-});
-
-test("creating a subset never offers the top-level generator", async ({ page }) => {
-  await seedTestAccounts();
-  await page.context().clearCookies();
-  await signIn(page, TEST_ACCOUNTS.pro);
-  await post(page, "/api/vocabulary-set", { name: "Parent" });
-  await page.goto("/vocabulary?tab=sets");
-  await page.getByRole("button", { name: "Tác vụ cho bộ Parent" }).click();
-  await page.getByRole("menuitem", { name: "Thêm bộ con" }).click();
-
-  await expect(page.getByRole("dialog").getByLabel("Tên bộ")).toBeVisible();
-  await expect(page.getByRole("dialog").getByLabel("Tự động")).toHaveCount(0);
 });

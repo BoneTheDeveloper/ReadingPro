@@ -2,11 +2,11 @@ import { withTransaction } from "@/server/lib/db";
 import { lockUser } from "@/server/modules/user-settings";
 import { findDefaultSetId, upsertDefaultSet } from "./sets/vocabulary-set-repository";
 
-const DEFAULT_SET_NAME = "Mặc định";
+export const DEFAULT_SET_NAME = "Mặc định";
 
 /**
  * Id of the set that holds the words the user has not filed anywhere else.
- * Created on first use; the user may rename it but not delete it.
+ * Created on first use; the user may rename or delete it.
  */
 export async function ensureDefaultSetForUser(userId: string): Promise<string> {
   const existing = await findDefaultSetId(userId);

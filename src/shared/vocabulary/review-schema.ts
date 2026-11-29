@@ -4,6 +4,7 @@ import { PartOfSpeech, ReviewRating, VocabularyStatus } from "@/shared/enums";
 /** A word as shown in review, with the due date each rating would produce. */
 const ReviewCardSchema = z.object({
   id: z.string().uuid(),
+  vocabularySetId: z.string().uuid(),
   term: z.string(),
   translation: z.string(),
   partofSpeech: z.nativeEnum(PartOfSpeech),
@@ -63,4 +64,23 @@ export const ReviewRatingInputSchema = z.object({
 
 export type ReviewRatingInput = z.infer<typeof ReviewRatingInputSchema>;
 
-export const ReviewRatingResponseSchema = z.object({ card: ReviewCardSchema });
+export const ReviewRatingResponseSchema = z.object({
+  card: ReviewCardSchema,
+  /** Takes the rating back; null when it can no longer be undone. */
+  undoId: z.string().uuid().nullable(),
+});
+
+export type ReviewRatingResponse = z.infer<typeof ReviewRatingResponseSchema>;
+
+export const ReviewUndoInputSchema = z.object({ undoId: z.string().uuid() });
+
+const UNDO_ACTIONS = ["rate", "bury", "suspend", "due", "reset", "delete"] as const;
+
+export type UndoAction = (typeof UNDO_ACTIONS)[number];
+
+export const ReviewUndoResponseSchema = z.object({
+  card: ReviewCardSchema,
+  action: z.enum(UNDO_ACTIONS),
+});
+
+export type ReviewUndoResponse = z.infer<typeof ReviewUndoResponseSchema>;
