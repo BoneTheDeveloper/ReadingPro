@@ -110,31 +110,32 @@ Scenario: Edit into a duplicate
 
 ---
 
-## US-11b · Export and import words as Anki files
+## US-11b · Export and import sets as text files
 
-I can take my words to Anki, and bring words in from it.
+I can take my words out as a text file Anki reads, and bring words in.
 
 **Acceptance criteria**
 
 ```gherkin
 Scenario: Export
-  Given words on the vocabulary page, possibly filtered by status or search
-  When I press "Xuất"
-  Then I get a text file of the filtered words that Anki imports without mapping columns
+  Given words in my sets
+  When I choose "Xuất bộ" and one set or every set
+  Then I get a text file Anki imports without mapping columns
   And each note has the word on the front; the translation, part of speech and the
-    sentence with the word bolded on the back; and its set as a nested Anki deck
+    sentence with the word bolded on the back; and its set as the deck
 
 Scenario: Import
-  Given a file from "Xuất", or a "Notes in Plain Text" export of Basic notes from Anki
-  When I choose it with "Nhập"
-  Then I see the first rows, and every row that cannot be read with its line number
+  Given an exported file, or a "Notes in Plain Text" export of Basic notes from Anki
+  When I choose it with "Nhập bộ"
+  Then I see the sets in the file, marked new or existing, and every row that cannot be read
+    with its line number
   And I choose whether duplicates are skipped (the default) or added
   And rows that name no set go into the set I pick
   When I confirm
-  Then the words are saved as NEW in one step and the missing sets are created as a tree
-  And I am told how many words and sets were created and how many were skipped
+  Then the words are saved as NEW in one step and the missing sets are created
+  And a nested deck name "A::B" becomes the set "A - B"
 ```
 
-- A file is limited to 2 MB and 2,000 rows; a set path to 5 levels of 60 characters each.
+- A file is limited to 2 MB and 2,000 rows; a set name to 60 characters.
 - Review schedules are neither exported nor imported.
 - Importing is available on every plan and uses no quota.
