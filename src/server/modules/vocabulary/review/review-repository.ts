@@ -43,60 +43,65 @@ export async function lockCardForUser(
   return rows[0] ?? null;
 }
 
-/** Studied cards due at `now`, oldest due first; all sets when `setIds` is null. */
+const STUDYABLE = `NOT i."suspended" AND (i."buriedUntil" IS NULL OR i."buriedUntil" <= $2)`;
+
+/**
+ * Studied cards waiting today, oldest due first: learning cards whose time has
+ * come and review cards due before `nextMidnight`. All sets when `setId` is null.
+ */
 export async function listDueCards(
   userId: string,
   now: Date,
-  setIds: string[] | null,
+  nextMidnight: Date,
+  setId: string | null,
   db: Queryable = pool,
 ): Promise<CardRow[]> {
   const { rows } = await db.query<CardRow>(
     `${CARD_SELECT}
-     WHERE i."userId" = $1 AND i."status" <> 'NEW' AND i."dueAt" <= $2
-       AND ($3::uuid[] IS NULL OR i."vocabularySetId" = ANY($3))
+     WHERE i."userId" = $1 AND ${STUDYABLE}
+       AND ((i."status" IN ('LEARNING', 'RELEARNING') AND i."dueAt" <= $2)
+            OR (i."status" = 'REVIEW' AND i."dueAt" < $3))
+       AND ($4::uuid IS NULL OR i."vocabularySetId" = $4)
      ORDER BY i."dueAt" ASC`,
-    [userId, now, setIds],
+    [userId, now, nextMidnight, setId],
   );
   return rows;
 }
 
-/**
- * First ratings since `since`, counted by the set each word is in now; all
- * sets when `setIds` is null.
- */
-export async function countNewCardsIntroducedSince(
+/** Never-studied cards, by place in the queue (save date unless reset) or at random. */
+export async function listNewCards(
   userId: string,
-  since: Date,
-  setIds: string[] | null,
-  db: Queryable = pool,
-): Promise<{ vocabularySetId: string; count: number }[]> {
-  const { rows } = await db.query<{ vocabularySetId: string; count: number }>(
-    `SELECT i."vocabularySetId", COUNT(*)::int AS "count"
-     FROM "ReviewLog" l
-     JOIN "VocabularyItem" i ON i."id" = l."vocabularyItemId"
-     WHERE l."userId" = $1 AND l."status" = 'NEW' AND l."reviewedAt" >= $2
-       AND ($3::uuid[] IS NULL OR i."vocabularySetId" = ANY($3))
-     GROUP BY i."vocabularySetId"`,
-    [userId, since, setIds],
-  );
-  return rows;
-}
-
-/** Never-studied cards of a set, oldest saved first. */
-export async function listNewCardsInSet(
-  userId: string,
-  setId: string,
+  now: Date,
+  setId: string | null,
+  order: "saved" | "random",
   limit: number,
   db: Queryable = pool,
 ): Promise<CardRow[]> {
+  const orderBy = order === "random" ? "random()" : `COALESCE(i."requeuedAt", i."createdAt")`;
   const { rows } = await db.query<CardRow>(
     `${CARD_SELECT}
-     WHERE i."userId" = $1 AND i."status" = 'NEW' AND i."vocabularySetId" = $2
-     ORDER BY i."createdAt" ASC
-     LIMIT $3`,
-    [userId, setId, limit],
+     WHERE i."userId" = $1 AND ${STUDYABLE} AND i."status" = 'NEW'
+       AND ($3::uuid IS NULL OR i."vocabularySetId" = $3)
+     ORDER BY ${orderBy}
+     LIMIT $4`,
+    [userId, now, setId, limit],
   );
   return rows;
+}
+
+/** Ratings since `since` of cards that were new, and of review cards. */
+export async function countRatingsSince(
+  userId: string,
+  since: Date,
+  db: Queryable = pool,
+): Promise<{ newCount: number; reviewCount: number }> {
+  const { rows } = await db.query<{ newCount: number; reviewCount: number }>(
+    `SELECT (COUNT(*) FILTER (WHERE "status" = 'NEW'))::int AS "newCount",
+            (COUNT(*) FILTER (WHERE "status" = 'REVIEW'))::int AS "reviewCount"
+     FROM "ReviewLog" WHERE "userId" = $1 AND "reviewedAt" >= $2`,
+    [userId, since],
+  );
+  return rows[0];
 }
 
 export async function createSession(
@@ -140,6 +145,26 @@ export async function endSession(
   return rows[0] ?? null;
 }
 
+/** Reads the session and locks its row until `tx` ends, ordering its writes. */
+export async function lockSessionForUser(
+  userId: string,
+  id: string,
+  tx: Queryable,
+): Promise<ReviewSession | null> {
+  const { rows } = await tx.query<ReviewSession>(
+    `SELECT ${SESSION_COLUMNS} FROM "ReviewSession" WHERE "id" = $1 AND "userId" = $2 FOR UPDATE`,
+    [id, userId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function decrementCardsReviewed(id: string, db: Queryable = pool): Promise<void> {
+  await db.query(
+    `UPDATE "ReviewSession" SET "cardsReviewed" = GREATEST("cardsReviewed" - 1, 0) WHERE "id" = $1`,
+    [id],
+  );
+}
+
 export async function incrementCardsReviewed(id: string, db: Queryable = pool): Promise<void> {
   await db.query(
     `UPDATE "ReviewSession" SET "cardsReviewed" = "cardsReviewed" + 1 WHERE "id" = $1`,
@@ -150,9 +175,9 @@ export async function incrementCardsReviewed(id: string, db: Queryable = pool): 
 export async function findLogByClientReviewId(
   clientReviewId: string,
   db: Queryable = pool,
-): Promise<{ userId: string; vocabularyItemId: string } | null> {
-  const { rows } = await db.query<{ userId: string; vocabularyItemId: string }>(
-    `SELECT "userId", "vocabularyItemId" FROM "ReviewLog" WHERE "clientReviewId" = $1`,
+): Promise<{ id: string; userId: string; vocabularyItemId: string } | null> {
+  const { rows } = await db.query<{ id: string; userId: string; vocabularyItemId: string }>(
+    `SELECT "id", "userId", "vocabularyItemId" FROM "ReviewLog" WHERE "clientReviewId" = $1`,
     [clientReviewId],
   );
   return rows[0] ?? null;
@@ -163,7 +188,7 @@ export async function insertReviewLog(
   log: {
     userId: string;
     vocabularyItemId: string;
-    sessionId: string;
+    sessionId: string | null;
     clientReviewId: string;
     rating: ReviewRating;
     status: VocabularyStatus;
@@ -177,12 +202,13 @@ export async function insertReviewLog(
     reviewedAt: Date;
   },
   db: Queryable = pool,
-): Promise<void> {
-  await db.query(
+): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
     `INSERT INTO "ReviewLog" ("userId", "vocabularyItemId", "sessionId", "clientReviewId",
        "rating", "status", "dueAt", "stability", "difficulty", "learningSteps", "elapsedDays",
        "scheduledDays", "durationMs", "reviewedAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     RETURNING "id"`,
     [
       log.userId,
       log.vocabularyItemId,
@@ -200,6 +226,7 @@ export async function insertReviewLog(
       log.reviewedAt,
     ],
   );
+  return rows[0].id;
 }
 
 /** Writes the scheduler's new state for the card. */

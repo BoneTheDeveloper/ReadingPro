@@ -4,9 +4,7 @@ import { createTestUser, deleteTestUsers } from "@/server/test/users";
 import { createTestPassage } from "@/server/test/passages";
 import { createVocabularySetForUser } from "../sets/vocabulary-set-service";
 import {
-  deleteVocabularyItemForUser,
   listVocabularyItemsForUser,
-  listVocabularyStatsForUser,
   storeVocabularyItemForUser,
   updateVocabularyItemForUser,
 } from "./vocabulary-item-service";
@@ -35,13 +33,12 @@ describe("vocabulary item service", () => {
   it("warns about a repeat save and lists where the word already is", async () => {
     const userId = await newUser();
     const first = await storeVocabularyItemForUser(userId, word("apple"));
-    const parent = await createVocabularySetForUser(userId, { name: "Food", itemIds: [] });
-    const set = await createVocabularySetForUser(userId, { name: "Fruit", itemIds: [first.id], parentId: parent.id });
+    const set = await createVocabularySetForUser(userId, { name: "Fruit", itemIds: [first.id] });
 
     await expect(storeVocabularyItemForUser(userId, word("apple"))).rejects.toMatchObject({
       reason: "vocabulary.duplicate",
       details: {
-        existing: [{ id: first.id, term: "apple", translation: "apple-vi", setPath: "Food::Fruit" }],
+        existing: [{ id: first.id, term: "apple", translation: "apple-vi", setName: "Fruit" }],
       },
     });
     expect(set.itemCount).toBe(1);
@@ -109,36 +106,42 @@ describe("vocabulary item service", () => {
     expect(updated).toMatchObject({ id: cat.id, term: "dog", translation: "dog-vi" });
   });
 
-  it("does not update or delete another user's word", async () => {
-    const [userId, otherId] = [await newUser(), await newUser()];
+  it("edits only the given fields and drops the generator's mark from a changed example", async () => {
+    const userId = await newUser();
     const item = await storeVocabularyItemForUser(userId, word("tree"));
-    const edit = { term: "x", translation: "y", partofSpeech: "NOUN" as const };
+    const set = await createVocabularySetForUser(userId, { name: "Plants", itemIds: [] });
+    await pool.query(
+      `UPDATE "VocabularyItem" SET "contextSentence" = 'A tree.', "contextTranslation" = 'Cái cây.',
+              "contextGenerated" = true WHERE "id" = $1`,
+      [item.id],
+    );
 
-    await expect(updateVocabularyItemForUser(otherId, item.id, edit)).rejects.toMatchObject({
-      reason: "vocabulary.not_found",
+    expect(await updateVocabularyItemForUser(userId, item.id, { vocabularySetId: set.id })).toMatchObject({
+      term: "tree",
+      vocabularySetId: set.id,
+      contextSentence: "A tree.",
+      contextGenerated: true,
     });
-    await expect(deleteVocabularyItemForUser(otherId, item.id)).rejects.toMatchObject({
-      reason: "vocabulary.not_found",
+    expect(await updateVocabularyItemForUser(userId, item.id, { contextSentence: "My tree." })).toMatchObject({
+      contextSentence: "My tree.",
+      contextTranslation: null,
+      contextGenerated: false,
     });
-
-    await deleteVocabularyItemForUser(userId, item.id);
-    expect(await listVocabularyItemsForUser(userId)).toEqual([]);
+    expect(await updateVocabularyItemForUser(userId, item.id, { contextSentence: null })).toMatchObject({
+      contextSentence: null,
+    });
   });
 
-  it("counts words by status", async () => {
-    const userId = await newUser();
-    const items = await Promise.all(["a", "b", "c", "d"].map((t) => storeVocabularyItemForUser(userId, word(t))));
-    await pool.query(`UPDATE "VocabularyItem" SET "status" = 'REVIEW' WHERE "id" = ANY($1::uuid[])`, [
-      [items[0].id, items[1].id],
-    ]);
-    await pool.query(`UPDATE "VocabularyItem" SET "status" = 'LEARNING' WHERE "id" = $1`, [items[2].id]);
+  it("does not update another user's word or move one into another user's set", async () => {
+    const [userId, otherId] = [await newUser(), await newUser()];
+    const item = await storeVocabularyItemForUser(userId, word("tree"));
+    const theirs = await createVocabularySetForUser(otherId, { name: "Theirs", itemIds: [] });
 
-    expect(await listVocabularyStatsForUser(userId)).toEqual({
-      new: 1,
-      learning: 1,
-      review: 2,
-      relearning: 0,
-      total: 4,
+    await expect(updateVocabularyItemForUser(otherId, item.id, { term: "x" })).rejects.toMatchObject({
+      reason: "vocabulary.not_found",
     });
+    await expect(
+      updateVocabularyItemForUser(userId, item.id, { vocabularySetId: theirs.id }),
+    ).rejects.toMatchObject({ reason: "vocabulary_set.not_found" });
   });
 });

@@ -1,26 +1,20 @@
-import { isUniqueViolation, withTransaction } from "@/server/lib/db";
+import { isUniqueViolation, withTransaction, type Queryable } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
-import { findUserSettings } from "@/server/modules/user-settings";
+import type { ReviewRating } from "@/shared/enums";
 import type {
   ReviewCard,
   ReviewDueResponse,
   ReviewRatingInput,
+  ReviewRatingResponse,
   ReviewSession,
+  ReviewUndoResponse,
 } from "@/shared/vocabulary/review-schema";
+import { previewNextDue, schedule } from "../fsrs-scheduler";
+import { findSetForUser } from "../sets/vocabulary-set-repository";
+import type { VocabularyItemRow } from "../items/vocabulary-item-repository";
 import {
-  createScheduler,
-  previewNextDue,
-  schedule,
-  startOfDayInTimeZone,
-} from "../fsrs-scheduler";
-import {
-  findSetForUser,
-  listDescendantIds,
-  listSetsForUser,
-} from "../sets/vocabulary-set-repository";
-import {
-  countNewCardsIntroducedSince,
   createSession,
+  decrementCardsReviewed,
   endSession,
   findCardForUser,
   findLogByClientReviewId,
@@ -28,23 +22,32 @@ import {
   incrementCardsReviewed,
   insertReviewLog,
   listDueCards,
-  listNewCardsInSet,
+  listNewCards,
   lockCardForUser,
+  lockSessionForUser,
   updateCardSchedule,
   type CardRow,
 } from "./review-repository";
+import {
+  deleteReviewLog,
+  deleteStaleUndos,
+  deleteUndo,
+  deleteUndosOfSession,
+  findLatestUndo,
+  findUndoByReviewLog,
+  insertUndoSnapshot,
+  restoreSnapshot,
+  stampUndo,
+} from "./review-undo-repository";
+import { loadStudyDay, loadStudyUser } from "./study-day";
+import { orderQueue } from "./study-queue";
 
-async function loadSettings(userId: string) {
-  const settings = await findUserSettings(userId);
-  if (!settings) throw new AppError("auth.required", "User not found");
-  return { ...settings, scheduler: createScheduler(settings) };
-}
-
-type Scheduler = ReturnType<typeof createScheduler>;
+type Scheduler = Awaited<ReturnType<typeof loadStudyUser>>["scheduler"];
 
 function toReviewCard(scheduler: Scheduler, row: CardRow, now: Date): ReviewCard {
   return {
     id: row.id,
+    vocabularySetId: row.vocabularySetId,
     term: row.term,
     translation: row.translation,
     partofSpeech: row.partofSpeech,
@@ -65,51 +68,29 @@ async function requireSetForUser(userId: string, setId: string): Promise<void> {
 }
 
 /**
- * Due cards first (oldest due date first), then new cards. Studying a set
- * includes the sets below it. Each set adds new cards up to what is left of its
- * own limit for today; a chosen set's limit also caps the total of its subtree,
- * as in Anki. "Today" is the user's local day.
+ * Today's queue for one set, or for all of them: studied cards that are due and
+ * new cards, each within what is left of the user's daily limits. "Today" is
+ * the user's local day.
  */
 export async function listDueCardsForUser(
   userId: string,
   setId?: string,
 ): Promise<ReviewDueResponse> {
-  const selected = setId ? await findSetForUser(userId, setId) : null;
-  if (setId && !selected) {
-    throw new AppError("vocabulary_set.not_found", "VocabularySet not found", { id: setId });
-  }
-  const setIds = selected ? await listDescendantIds(userId, selected.id) : null;
-  const allSets = await listSetsForUser(userId);
-  const sets = setIds ? allSets.filter((set) => setIds.includes(set.id)) : allSets;
-  const settings = await loadSettings(userId);
-  const now = new Date();
+  if (setId) await requireSetForUser(userId, setId);
+  const { user, now, nextMidnight, newAllowance, reviewAllowance } = await loadStudyDay(userId);
 
-  const [due, introducedToday] = await Promise.all([
-    listDueCards(userId, now, setIds),
-    // A first rating counts against the set the word is in now.
-    countNewCardsIntroducedSince(userId, startOfDayInTimeZone(now, settings.timezone), setIds),
+  const [due, fresh] = await Promise.all([
+    listDueCards(userId, now, nextMidnight, setId ?? null),
+    listNewCards(userId, now, setId ?? null, user.newCardOrder, newAllowance),
   ]);
-
-  const introducedBySet = new Map(
-    introducedToday.map((row) => [row.vocabularySetId, row.count] as const),
-  );
-
-  const freshBySet = await Promise.all(
-    sets.map((set) => {
-      const allowance = set.dailyNewLimit - (introducedBySet.get(set.id) ?? 0);
-      if (allowance <= 0) return [];
-      return listNewCardsInSet(userId, set.id, allowance);
-    }),
-  );
-  let fresh = freshBySet.flat().sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  if (selected) {
-    const introduced = introducedToday.reduce((sum, row) => sum + row.count, 0);
-    fresh = fresh.slice(0, Math.max(0, selected.dailyNewLimit - introduced));
-  }
+  const learning = due.filter((card) => card.status !== "REVIEW");
+  const reviews = due.filter((card) => card.status === "REVIEW").slice(0, reviewAllowance);
 
   return {
-    cards: [...due, ...fresh].map((row) => toReviewCard(settings.scheduler, row, now)),
-    dueCount: due.length,
+    cards: orderQueue({ learning, reviews, fresh }, user.studyOrder).map((row) =>
+      toReviewCard(user.scheduler, row, now),
+    ),
+    dueCount: learning.length + reviews.length,
     newCount: fresh.length,
   };
 }
@@ -119,59 +100,84 @@ export async function startReviewSessionForUser(
   setId?: string,
 ): Promise<ReviewSession> {
   if (setId) await requireSetForUser(userId, setId);
+  await deleteStaleUndos(userId);
   return createSession(userId, setId ?? null);
 }
 
-async function currentCard(scheduler: Scheduler, userId: string, id: string): Promise<ReviewCard> {
+async function currentCard(userId: string, id: string): Promise<ReviewCard> {
+  const { scheduler } = await loadStudyUser(userId);
   const row = await findCardForUser(userId, id);
   if (!row) throw new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
   return toReviewCard(scheduler, row, new Date());
 }
 
-/**
- * Applies one rating: reschedules the card, logs the state it had before, and
- * counts it on the session, all or nothing. A resent `clientReviewId` changes
- * nothing and returns the card as it is now.
- */
-export async function rateCardForUser(
+/** Locks an open session of the user until `tx` ends. */
+export async function requireOpenSession(
   userId: string,
   sessionId: string,
-  input: ReviewRatingInput,
-): Promise<ReviewCard> {
-  const { scheduler } = await loadSettings(userId);
+  tx: Queryable,
+): Promise<void> {
+  const session = await lockSessionForUser(userId, sessionId, tx);
+  if (!session) {
+    throw new AppError("review.session_not_found", "ReviewSession not found", { id: sessionId });
+  }
+  if (session.endedAt) {
+    throw new AppError("review.session_ended", "ReviewSession already ended", { id: sessionId });
+  }
+}
 
-  const alreadyApplied = await findLogByClientReviewId(input.clientReviewId);
-  if (alreadyApplied) {
+export async function requireLockedCard(
+  userId: string,
+  id: string,
+  tx: Queryable,
+): Promise<VocabularyItemRow> {
+  const card = await lockCardForUser(userId, id, tx);
+  if (!card) throw new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
+  return card;
+}
+
+type Rating = {
+  vocabularyItemId: string;
+  rating: ReviewRating;
+  clientReviewId: string;
+  durationMs?: number;
+};
+
+/**
+ * Applies one rating: reschedules the card and logs the state it had before.
+ * In a session it is also counted and can be undone, all or nothing. A resent
+ * `clientReviewId` changes nothing.
+ */
+export async function applyRating(
+  userId: string,
+  sessionId: string | null,
+  input: Rating,
+): Promise<{ vocabularyItemId: string; undoId: string | null }> {
+  const { scheduler } = await loadStudyUser(userId);
+
+  async function applied() {
+    const log = await findLogByClientReviewId(input.clientReviewId);
+    if (!log) return null;
     // The id belongs to someone else's rating: answer as if the word did not exist.
-    if (alreadyApplied.userId !== userId) {
+    if (log.userId !== userId) {
       throw new AppError("vocabulary.not_found", "VocabularyItem not found", {
         id: input.vocabularyItemId,
       });
     }
-    return currentCard(scheduler, userId, alreadyApplied.vocabularyItemId);
+    return { vocabularyItemId: log.vocabularyItemId, undoId: await findUndoByReviewLog(log.id) };
   }
 
-  try {
-    await withTransaction(async (tx) => {
-      const session = await findSessionForUser(userId, sessionId, tx);
-      if (!session) {
-        throw new AppError("review.session_not_found", "ReviewSession not found", { id: sessionId });
-      }
-      if (session.endedAt) {
-        throw new AppError("review.session_ended", "ReviewSession already ended", { id: sessionId });
-      }
+  const before = await applied();
+  if (before) return before;
 
-      const card = await lockCardForUser(userId, input.vocabularyItemId, tx);
-      if (!card) {
-        throw new AppError("vocabulary.not_found", "VocabularyItem not found", {
-          id: input.vocabularyItemId,
-        });
-      }
+  try {
+    const undoId = await withTransaction(async (tx) => {
+      if (sessionId) await requireOpenSession(userId, sessionId, tx);
+      const card = await requireLockedCard(userId, input.vocabularyItemId, tx);
 
       const now = new Date();
       const { next, elapsedDays } = schedule(scheduler, card, input.rating, now);
-
-      await insertReviewLog(
+      const reviewLogId = await insertReviewLog(
         {
           userId,
           vocabularyItemId: card.id,
@@ -190,15 +196,62 @@ export async function rateCardForUser(
         },
         tx,
       );
+      const undo = sessionId
+        ? await insertUndoSnapshot(
+            { sessionId, userId, vocabularyItemId: card.id, action: "rate", reviewLogId },
+            tx,
+          )
+        : null;
       await updateCardSchedule(card.id, next, tx);
-      await incrementCardsReviewed(sessionId, tx);
+      if (undo) await stampUndo(undo, tx);
+      if (sessionId) await incrementCardsReviewed(sessionId, tx);
+      return undo;
     });
+    return { vocabularyItemId: input.vocabularyItemId, undoId };
   } catch (error) {
     // Two copies of the same request raced; the other one applied the rating.
     if (!isUniqueViolation(error)) throw error;
+    const other = await applied();
+    if (!other) throw error;
+    return other;
   }
+}
 
-  return currentCard(scheduler, userId, input.vocabularyItemId);
+export async function rateCardForUser(
+  userId: string,
+  sessionId: string,
+  input: ReviewRatingInput,
+): Promise<ReviewRatingResponse> {
+  const { vocabularyItemId, undoId } = await applyRating(userId, sessionId, input);
+  return { card: await currentCard(userId, vocabularyItemId), undoId };
+}
+
+/**
+ * Takes back the newest action of the session. Only that one, so a repeated
+ * request cannot take back two, and only while the card is as the action left it.
+ */
+export async function undoForUser(
+  userId: string,
+  sessionId: string,
+  undoId: string,
+): Promise<ReviewUndoResponse> {
+  const entry = await withTransaction(async (tx) => {
+    await requireOpenSession(userId, sessionId, tx);
+    const latest = await findLatestUndo(sessionId, tx);
+    if (latest?.id !== undoId) {
+      throw new AppError("review.undo_stale", "Not the newest action of the session", { undoId });
+    }
+    if (!(await restoreSnapshot(latest, tx))) {
+      throw new AppError("review.undo_conflict", "The word changed since the action", { undoId });
+    }
+    if (latest.action === "rate" && latest.reviewLogId) {
+      await deleteReviewLog(latest.reviewLogId, tx);
+      await decrementCardsReviewed(sessionId, tx);
+    }
+    await deleteUndo(latest.id, tx);
+    return latest;
+  });
+  return { card: await currentCard(userId, entry.vocabularyItemId), action: entry.action };
 }
 
 export async function endReviewSessionForUser(
@@ -211,5 +264,6 @@ export async function endReviewSessionForUser(
   if (!ended) {
     throw new AppError("review.session_not_found", "ReviewSession not found", { id: sessionId });
   }
+  await deleteUndosOfSession(sessionId);
   return ended;
 }

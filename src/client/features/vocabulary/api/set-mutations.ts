@@ -1,10 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { z } from "zod";
 import { fetchJson } from "@/client/lib/api/fetch-json";
 import {
   GeneratedDeckPreviewSchema,
+  GeneratedDeckResultSchema,
   VocabularySetDeleteResponseSchema,
   VocabularySetSchema,
   type GeneratedDeckConfirmInput,
@@ -53,7 +53,7 @@ export function useConfirmGeneratedDeckMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "sets", "generate", "confirm"] as const,
     mutationFn: (input: GeneratedDeckConfirmInput) =>
-      fetchJson("/api/vocabulary-set/generate", VocabularySetSchema, {
+      fetchJson("/api/vocabulary-set/generate", GeneratedDeckResultSchema, {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),
@@ -84,24 +84,3 @@ export function useDeleteVocabularySetMutation() {
   });
 }
 
-export function useAddVocabularySetItemsMutation() {
-  return useMutation({
-    mutationKey: ["vocabulary", "sets", "add-items"] as const,
-    mutationFn: ({ id, itemIds }: { id: string; itemIds: string[] }) =>
-      fetchJson(`/api/vocabulary-set/${id}/items`, z.void(), {
-        method: "PUT",
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ itemIds }),
-      }),
-    onSuccess: useInvalidateVocabulary(),
-  });
-}
-
-export function useRemoveVocabularySetItemMutation() {
-  return useMutation({
-    mutationKey: ["vocabulary", "sets", "remove-item"] as const,
-    mutationFn: ({ id, itemId }: { id: string; itemId: string }) =>
-      fetchJson(`/api/vocabulary-set/${id}/items/${itemId}`, z.void(), { method: "DELETE" }),
-    onSuccess: useInvalidateVocabulary(),
-  });
-}

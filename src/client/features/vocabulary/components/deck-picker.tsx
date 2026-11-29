@@ -3,52 +3,34 @@
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/client/lib/utils";
 import { vocabularySetQueries } from "../api/queries";
-
-const SELECT_CLASS =
-  "h-10 w-full min-w-0 rounded-xl border border-border bg-white px-3 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none disabled:opacity-60";
+import { SELECT_CLASS } from "../lib/field-classes";
 
 interface DeckPickerProps {
   value: string | undefined;
-  /** Undefined only when `rootLabel` is offered and picked. */
-  onChange: (setId: string | undefined) => void;
-  /** Adds a first option meaning "no set": the top level. */
-  rootLabel?: string;
-  excludeIds?: ReadonlySet<string>;
+  onChange: (setId: string) => void;
   id?: string;
   label?: string;
   disabled?: boolean;
   className?: string;
 }
 
-/** A select of every set, by full path. */
-export function DeckPicker({
-  value,
-  onChange,
-  rootLabel,
-  excludeIds,
-  id,
-  label,
-  disabled,
-  className,
-}: DeckPickerProps) {
+/** A select of every set. */
+export function DeckPicker({ value, onChange, id, label, disabled, className }: DeckPickerProps) {
   const sets = useQuery(vocabularySetQueries.list()).data ?? [];
   return (
     <select
       id={id}
       aria-label={label}
       value={value ?? ""}
-      onChange={(event) => onChange(event.target.value || undefined)}
+      onChange={(event) => onChange(event.target.value)}
       disabled={disabled}
       className={cn(SELECT_CLASS, className)}
     >
-      {rootLabel && <option value="">{rootLabel}</option>}
-      {sets
-        .filter((set) => !excludeIds?.has(set.id))
-        .map((set) => (
-          <option key={set.id} value={set.id}>
-            {set.path}
-          </option>
-        ))}
+      {sets.map((set) => (
+        <option key={set.id} value={set.id}>
+          {set.name}
+        </option>
+      ))}
     </select>
   );
 }

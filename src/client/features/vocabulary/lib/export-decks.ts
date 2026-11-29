@@ -39,18 +39,28 @@ function backHtml(item: ExportItem): string {
   return back;
 }
 
-export function buildAnkiText(items: ExportItem[], deckPaths: ReadonlyMap<string, string>): string {
+export function buildAnkiText(items: ExportItem[], deckNames: ReadonlyMap<string, string>): string {
   const rows = items.map((item) =>
-    [escapeHtml(item.term), backHtml(item), clean(deckPaths.get(item.vocabularySetId) ?? ""), TAG]
+    [escapeHtml(item.term), backHtml(item), clean(deckNames.get(item.vocabularySetId) ?? ""), TAG]
       .map(field)
       .join("\t"),
   );
   return [...HEADER, ...rows].join("\n") + "\n";
 }
 
-export function ankiFileName(date: Date): string {
+/**
+ * "ReadingPro - Mặc định (29-11-2026).txt": where it came from, the set's own
+ * name and the day. `deckName` is absent for every set.
+ */
+export function exportFileName(date: Date, deckName = "Tất cả bộ"): string {
+  // Without the characters a file system refuses.
+  const name = deckName
+    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   const two = (value: number) => String(value).padStart(2, "0");
-  return `readingpro-vocabulary-${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}.txt`;
+  const day = `${two(date.getDate())}-${two(date.getMonth() + 1)}-${date.getFullYear()}`;
+  return `ReadingPro - ${name || "Bộ từ"} (${day}).txt`;
 }
 
 export function downloadText(fileName: string, text: string): void {

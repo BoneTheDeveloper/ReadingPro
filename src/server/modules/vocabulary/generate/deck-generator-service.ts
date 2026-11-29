@@ -2,6 +2,7 @@ import { generateObject } from "ai";
 import { withTransaction } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
 import { log } from "@/server/lib/logger";
+import { flattenDeckPath } from "@/shared/vocabulary/deck-name";
 import { consumeQuota, getUserTier } from "@/server/modules/subscription";
 import { lockUser } from "@/server/modules/user-settings";
 import type {
@@ -21,7 +22,7 @@ import {
   listNewItemIdsInSet,
   moveItemsToSet,
 } from "../sets/vocabulary-set-repository";
-import { getVocabularySetForUser } from "../sets/vocabulary-set-service";
+import { listVocabularySetsForUser } from "../sets/vocabulary-set-service";
 import { buildDeckPrompt, deckOutputSchema, normalizeGroups, type SelectedWord } from "./deck-generator-prompts";
 
 const MODEL = "openai/gpt-4o-mini";
@@ -83,31 +84,34 @@ export async function previewGeneratedDeckForUser(
 }
 
 /**
- * Saves a previewed deck: finds or makes "Parent::Group", moves the words and
- * fills what was empty, all or nothing. Returns the parent with its totals.
+ * Saves a previewed deck: finds or makes the set "Parent - Group" for each
+ * group, moves the words and fills what was empty, all or nothing. Returns the
+ * sets the words went into.
  */
 export async function confirmGeneratedDeckForUser(
   userId: string,
   input: GeneratedDeckConfirmInput,
-): Promise<VocabularySet> {
+): Promise<VocabularySet[]> {
   await requirePro(userId);
   const itemIds = input.groups.flatMap((group) => group.items.map((item) => item.id));
 
-  const parentId = await withTransaction(async (tx) => {
-    // User row lock: sets cannot be moved or deleted while words are filed.
+  const setIds = await withTransaction(async (tx) => {
+    // User row lock: sets cannot be deleted while words are filed.
     await lockUser(userId, tx);
     if ((await countOwnedItems(userId, itemIds, tx)) !== itemIds.length) {
       throw new AppError("vocabulary.not_found", "VocabularyItem not found", { itemIds });
     }
 
-    const parent = await findOrCreateSet(userId, input.parentName, null, tx);
+    const filled = new Set<string>();
     for (const group of input.groups) {
-      const child = await findOrCreateSet(userId, group.name, parent.id, tx);
-      await moveItemsToSet(userId, group.items.map((item) => item.id), child.id, tx);
+      const name = flattenDeckPath(`${input.parentName}::${group.name}`);
+      const set = await findOrCreateSet(userId, name, tx);
+      await moveItemsToSet(userId, group.items.map((item) => item.id), set.id, tx);
       for (const item of group.items) await applyGeneratedDetails(userId, item, tx);
+      filled.add(set.id);
     }
-    return parent.id;
+    return filled;
   });
 
-  return getVocabularySetForUser(userId, parentId);
+  return (await listVocabularySetsForUser(userId)).filter((set) => setIds.has(set.id));
 }

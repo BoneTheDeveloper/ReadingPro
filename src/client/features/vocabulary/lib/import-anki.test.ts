@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildAnkiText } from "./export-anki";
+import { buildAnkiText } from "./export-decks";
+import { flattenDeckPath } from "@/shared/vocabulary/deck-name";
 import { parseAnkiText } from "./import-anki";
 
 const DECKS = new Map([
@@ -34,7 +35,7 @@ describe("parseAnkiText", () => {
       items.map(({ vocabularySetId, contextSentence, ...item }) => ({
         ...item,
         ...(contextSentence && { contextSentence }),
-        deckPath: DECKS.get(vocabularySetId),
+        deckName: flattenDeckPath(DECKS.get(vocabularySetId)!),
       })),
     );
   });
@@ -57,16 +58,16 @@ describe("parseAnkiText", () => {
     expect(parseAnkiText(text)).toEqual({
       skipped: [],
       rows: [
-        { term: "boarding pass", translation: "thẻ lên máy bay", partofSpeech: "OTHER", deckPath: "Travel::Airport" },
-        { term: "gate", translation: 'cổng "ra" máy bay dòng hai & đậm', partofSpeech: "OTHER", deckPath: "Travel::Airport" },
-        { term: "layover", translation: "quá cảnh xuống dòng", partofSpeech: "OTHER", deckPath: "Default" },
+        { term: "boarding pass", translation: "thẻ lên máy bay", partofSpeech: "OTHER", deckName: "Travel - Airport" },
+        { term: "gate", translation: 'cổng "ra" máy bay dòng hai & đậm', partofSpeech: "OTHER", deckName: "Travel - Airport" },
+        { term: "layover", translation: "quá cảnh xuống dòng", partofSpeech: "OTHER", deckName: "Default" },
       ],
     });
   });
 
   it("reads the deck column when it comes first", () => {
     const { rows } = parseAnkiText("#separator:tab\n#html:true\n#deck column:1\n#tags column:4\nA::B\tsun\tmặt trời\tt\n");
-    expect(rows).toEqual([{ term: "sun", translation: "mặt trời", partofSpeech: "OTHER", deckPath: "A::B" }]);
+    expect(rows).toEqual([{ term: "sun", translation: "mặt trời", partofSpeech: "OTHER", deckName: "A - B" }]);
   });
 
   it("sniffs the separator and unquotes CSV without any header", () => {
@@ -107,8 +108,7 @@ describe("parseAnkiText", () => {
       `${"x".repeat(81)}\tnghĩa\tA`,
       `word\t${"x".repeat(201)}\tA`,
       `word\tnghĩa<br><br><small>${"x".repeat(1001)}</small>\tA`,
-      "word\tnghĩa\tA::::B",
-      "word\tnghĩa\t1::2::3::4::5::6",
+      "word\tnghĩa\t::",
     ].join("\n");
 
     const { rows, skipped } = parseAnkiText(text);
@@ -121,7 +121,6 @@ describe("parseAnkiText", () => {
       { line: 8, reason: "import.translation_too_long" },
       { line: 9, reason: "import.sentence_too_long" },
       { line: 10, reason: "import.invalid_deck" },
-      { line: 11, reason: "import.invalid_deck" },
     ]);
   });
 });

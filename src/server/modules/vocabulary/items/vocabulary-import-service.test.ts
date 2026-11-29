@@ -14,21 +14,21 @@ async function newUser() {
   return id;
 }
 
-const row = (term: string, deckPath?: string) => ({
+const row = (term: string, deckName?: string) => ({
   term,
   translation: `${term}-vi`,
   partofSpeech: "NOUN" as const,
-  deckPath,
+  deckName,
 });
 
 const request = (rows: ReturnType<typeof row>[], extra: { defaultSetId?: string; duplicates?: "skip" | "allow" } = {}) =>
   VocabularyImportInputSchema.parse({ rows, duplicates: "skip", ...extra });
 
 const pathsAndWords = async (userId: string) =>
-  (await listVocabularySetsForUser(userId)).map((s) => [s.path, s.items.map((i) => i.term).sort()]);
+  (await listVocabularySetsForUser(userId)).map((s) => [s.name, s.items.map((i) => i.term).sort()]);
 
 describe("vocabulary import service", () => {
-  it("creates each nested set once, reusing the ones that exist", async () => {
+  it("creates each set once under a flat name, reusing the ones that exist", async () => {
     const userId = await newUser();
     await createVocabularySetForUser(userId, { name: "IELTS", itemIds: [] });
 
@@ -40,13 +40,13 @@ describe("vocabulary import service", () => {
     expect(result).toEqual({
       created: 4,
       skippedDuplicates: 0,
-      decksCreated: ["IELTS::Unit 1", "IELTS::Unit 2"],
+      decksCreated: ["IELTS - Unit 1", "IELTS - Unit 2"],
     });
     expect(await pathsAndWords(userId)).toEqual([
       ["Mặc định", ["d"]],
       ["IELTS", []],
-      ["IELTS::Unit 1", ["a", "b"]],
-      ["IELTS::Unit 2", ["c"]],
+      ["IELTS - Unit 1", ["a", "b"]],
+      ["IELTS - Unit 2", ["c"]],
     ]);
     expect((await listVocabularyItemsForUser(userId)).every((i) => i.status === "NEW")).toBe(true);
   });

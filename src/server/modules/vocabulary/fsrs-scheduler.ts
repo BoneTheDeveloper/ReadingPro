@@ -123,3 +123,10 @@ export function startOfDayInTimeZone(now: Date, timeZone: string): Date {
     ((part("hour") * 60 + part("minute")) * 60 + part("second")) * 1000 + now.getMilliseconds();
   return new Date(now.getTime() - msIntoDay);
 }
+
+/** The instant of the coming local midnight in `timeZone`. */
+export function nextMidnightInTimeZone(now: Date, timeZone: string): Date {
+  // 36 hours past today's midnight is midday tomorrow, whatever the clocks did.
+  const midday = new Date(startOfDayInTimeZone(now, timeZone).getTime() + 1.5 * DAY_MS);
+  return startOfDayInTimeZone(midday, timeZone);
+}

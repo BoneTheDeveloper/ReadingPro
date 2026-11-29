@@ -1,102 +1,78 @@
 import { isUniqueViolation, withTransaction, type Queryable } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
-import { findUserSettings, lockUser } from "@/server/modules/user-settings";
+import { lockUser } from "@/server/modules/user-settings";
 import type { VocabularyStatus } from "@/shared/enums";
-import {
-  type VocabularySet,
-  type VocabularySetUpdateInput,
-  SET_MAX_DEPTH,
-  SET_PATH_SEPARATOR,
-} from "@/shared/vocabulary/set-schema";
+import type { VocabularySet, VocabularySetUpdateInput } from "@/shared/vocabulary/set-schema";
 import { toStatusCounts } from "../status-counts";
-import { ensureDefaultSetForUser } from "../default-vocabulary-set";
+import { DEFAULT_SET_NAME, ensureDefaultSetForUser } from "../default-vocabulary-set";
 import { startOfDayInTimeZone } from "../fsrs-scheduler";
+import { loadStudyDay } from "../review/study-day";
+import { bucketOf } from "../review/study-queue";
 import {
   countOwnedItems,
   createSet,
   deleteItemsInSets,
   deleteSet,
   findSetForUser,
-  listDescendantIds,
   listItemsInSets,
-  listSetTree,
+  listSetsForUser,
   moveItemBetweenSets,
   moveItemsToSet,
-  updateSet,
+  promoteOldestSet,
+  renameSet,
+  upsertDefaultSet,
   type SetRow,
 } from "./vocabulary-set-repository";
 
 /**
- * The user's whole tree: each set with its words (and their schedule), its own
- * counts, the counts of its subtree and the last study date.
+ * The user's sets, each with its words (and their schedule), status counts,
+ * what waits today and the last study date.
  */
 async function loadSets(userId: string): Promise<VocabularySet[]> {
-  const tree = await listSetTree(userId);
-  if (tree.length === 0) return [];
+  const sets = await listSetsForUser(userId);
+  if (sets.length === 0) return [];
 
-  const [rows, settings] = await Promise.all([
-    listItemsInSets(userId, tree.map((s) => s.id)),
-    findUserSettings(userId),
+  const [rows, day] = await Promise.all([
+    listItemsInSets(userId, sets.map((s) => s.id)),
+    loadStudyDay(userId),
   ]);
-
-  const now = new Date();
-  const today = startOfDayInTimeZone(now, settings?.timezone ?? "UTC");
+  const midnight = startOfDayInTimeZone(day.now, day.user.timezone);
   const rowsBySet = Map.groupBy(rows, (row) => row.vocabularySetId);
 
-  const sets = tree.map((set): VocabularySet => {
+  return sets.map((set): VocabularySet => {
     const items = rowsBySet.get(set.id) ?? [];
 
     const byStatus = new Map<VocabularyStatus, number>();
+    const waiting = { new: 0, learning: 0, due: 0 };
     let lastStudiedAt: Date | null = null;
-    let dueCount = 0;
     for (const item of items) {
       byStatus.set(item.status, (byStatus.get(item.status) ?? 0) + 1);
-      if (item.status !== "NEW" && item.dueAt <= now) dueCount++;
+      const bucket = bucketOf(item, day.now, day.nextMidnight);
+      if (bucket) waiting[bucket]++;
       if (item.lastReviewAt && (!lastStudiedAt || item.lastReviewAt > lastStudiedAt)) {
         lastStudiedAt = item.lastReviewAt;
       }
     }
-    const progress = toStatusCounts([...byStatus].map(([status, count]) => ({ status, count })));
 
     return {
       ...set,
       lastStudiedAt,
-      studiedToday: lastStudiedAt !== null && lastStudiedAt >= today,
+      studiedToday: lastStudiedAt !== null && lastStudiedAt >= midnight,
       itemCount: items.length,
-      progress,
-      dueCount,
-      totals: { ...progress, due: dueCount },
+      progress: toStatusCounts([...byStatus].map(([status, count]) => ({ status, count }))),
+      // The daily limits are shared by all sets, so each shows what it could still give.
+      today: {
+        new: Math.min(waiting.new, day.newAllowance),
+        learning: waiting.learning,
+        due: Math.min(waiting.due, day.reviewAllowance),
+      },
       items,
     };
   });
-
-  // Depth-first order puts every set after its parent, so walking backwards
-  // finishes each subtree before it is added to the one above.
-  const byId = new Map(sets.map((set) => [set.id, set]));
-  for (const set of sets.toReversed()) {
-    const parent = set.parentId ? byId.get(set.parentId) : undefined;
-    if (!parent) continue;
-    for (const key of ["new", "learning", "review", "relearning", "due"] as const) {
-      parent.totals[key] += set.totals[key];
-    }
-  }
-  return sets;
 }
 
 function setNotFound(id: string) {
   return new AppError("vocabulary_set.not_found", "VocabularySet not found", { id });
-}
-
-/** Levels in a path: "A::B" is two. */
-const depthOf = (path: string) => path.split(SET_PATH_SEPARATOR).length;
-
-/** Throws when a subtree `height` levels tall would not fit under `parentId`. */
-async function requireRoomUnder(userId: string, parentId: string, height: number, db: Queryable): Promise<void> {
-  const parent = (await listSetTree(userId, db)).find((set) => set.id === parentId);
-  if (!parent) throw setNotFound(parentId);
-  if (depthOf(parent.path) + height > SET_MAX_DEPTH) {
-    throw new AppError("vocabulary_set.too_deep", "Sets cannot nest this deep", { parentId });
-  }
 }
 
 async function requireSetForUser(userId: string, id: string, db?: Queryable): Promise<SetRow> {
@@ -135,15 +111,12 @@ export async function getVocabularySetForUser(userId: string, id: string): Promi
 /** Creates a set and moves the given words into it, out of the sets they were in. */
 export async function createVocabularySetForUser(
   userId: string,
-  input: { name: string; itemIds: string[]; parentId?: string },
+  input: { name: string; itemIds: string[] },
 ): Promise<VocabularySet> {
   const itemIds = await requireItemsForUser(userId, input.itemIds);
   try {
     const set = await withTransaction(async (tx) => {
-      // User row lock: the parent cannot be moved or deleted meanwhile.
-      await lockUser(userId, tx);
-      if (input.parentId) await requireRoomUnder(userId, input.parentId, 1, tx);
-      const created = await createSet(userId, input.name, input.parentId ?? null, tx);
+      const created = await createSet(userId, input.name, tx);
       await moveItemsToSet(userId, itemIds, created.id, tx);
       return created;
     });
@@ -154,71 +127,34 @@ export async function createVocabularySetForUser(
   }
 }
 
-/** A set may move anywhere but into its own subtree; the default set stays on top. */
-async function requireValidParent(
-  userId: string,
-  set: SetRow,
-  parentId: string,
-  db: Queryable,
-): Promise<void> {
-  if (set.isDefault) {
-    throw new AppError("vocabulary_set.default_protected", "The default set cannot be moved", {
-      id: set.id,
-    });
-  }
-  await requireSetForUser(userId, parentId, db);
-  const subtree = await listDescendantIds(userId, set.id, db);
-  if (subtree.includes(parentId)) {
-    throw new AppError("vocabulary_set.cycle", "A set cannot be moved into itself", {
-      id: set.id,
-      parentId,
-    });
-  }
-  // The set moves with everything below it, so its whole height must fit.
-  const depths = (await listSetTree(userId, db))
-    .filter((other) => subtree.includes(other.id))
-    .map((other) => depthOf(other.path));
-  await requireRoomUnder(userId, parentId, Math.max(...depths) - Math.min(...depths) + 1, db);
-}
-
 export async function updateVocabularySetForUser(
   userId: string,
   id: string,
   input: VocabularySetUpdateInput,
 ): Promise<VocabularySet> {
-  let name = input.name ?? "";
   try {
-    await withTransaction(async (tx) => {
-      // User row lock: two moves at once must not put two sets inside each other.
-      await lockUser(userId, tx);
-      const set = await requireSetForUser(userId, id, tx);
-      name ||= set.name;
-      if (input.parentId) await requireValidParent(userId, set, input.parentId, tx);
-      await updateSet(userId, id, input, tx);
-    });
+    if (!(await renameSet(userId, id, input.name))) throw setNotFound(id);
   } catch (error) {
-    if (isUniqueViolation(error)) throw nameTaken(name);
+    if (isUniqueViolation(error)) throw nameTaken(input.name);
     throw error;
   }
   return getVocabularySetForUser(userId, id);
 }
 
 /**
- * Like Anki: deleting a set deletes the sets below it and all of their words.
- * Returns how many words were removed.
+ * Deleting a set deletes its words. The user is never left without a default
+ * set: after deleting it, the oldest other set takes its place, and after
+ * deleting the only set an empty one is made. Returns how many words went.
  */
 export async function deleteVocabularySetForUser(userId: string, id: string): Promise<number> {
   return withTransaction(async (tx) => {
     await lockUser(userId, tx);
     const set = await requireSetForUser(userId, id, tx);
-    if (set.isDefault) {
-      throw new AppError("vocabulary_set.default_protected", "The default set cannot be deleted", {
-        id,
-      });
-    }
-    const subtree = await listDescendantIds(userId, id, tx);
-    const deletedWords = await deleteItemsInSets(userId, subtree, tx);
+    const deletedWords = await deleteItemsInSets(userId, [id], tx);
     await deleteSet(userId, id, tx);
+    if (set.isDefault && !(await promoteOldestSet(userId, tx))) {
+      await upsertDefaultSet(userId, DEFAULT_SET_NAME, tx);
+    }
     return deletedWords;
   });
 }

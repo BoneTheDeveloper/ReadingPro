@@ -2,9 +2,7 @@ import { Hono } from "hono";
 import { validate } from "@/server/lib/validate";
 import { requireSession } from "@/server/middleware/require-session";
 import {
-  deleteVocabularyItemForUser,
   listVocabularyItemsForUser,
-  listVocabularyStatsForUser,
   storeVocabularyItemForUser,
   updateVocabularyItemForUser,
 } from "./vocabulary-item-service";
@@ -14,8 +12,30 @@ import {
   VocabularyUpdateInputSchema,
 } from "@/shared/vocabulary/schema";
 import { VocabularyImportInputSchema } from "@/shared/vocabulary/import-schema";
+import { VocabularyStatsQuerySchema } from "@/shared/vocabulary/stats-schema";
+import {
+  CardBuryInputSchema,
+  CardDeleteQuerySchema,
+  CardDueInputSchema,
+  CardGradeInputSchema,
+  CardResetInputSchema,
+  CardSuspendInputSchema,
+} from "@/shared/vocabulary/card-action-schema";
 import { importVocabularyForUser } from "./vocabulary-import-service";
+import { getVocabularyStatsForUser } from "./vocabulary-stats-service";
+import { studySettingsRoutes } from "../settings/study-settings-routes";
+import {
+  buryCardForUser,
+  deleteCardForUser,
+  gradeCardForUser,
+  previewCardForUser,
+  resetCardForUser,
+  setCardDueForUser,
+  suspendCardForUser,
+} from "../review/card-action-service";
 import type { AuthEnv } from "@/server/env";
+
+const idParam = validate("param", VocabularyIdParamSchema);
 
 export const vocabularyRoutes = new Hono<AuthEnv>()
   .use(requireSession)
@@ -29,20 +49,40 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
   .post("/import", validate("json", VocabularyImportInputSchema), async (c) => {
     return c.json(await importVocabularyForUser(c.var.user.id, c.req.valid("json")));
   })
-  .get("/stats", async (c) => {
-    return c.json(await listVocabularyStatsForUser(c.var.user.id));
+  .get("/stats", validate("query", VocabularyStatsQuerySchema), async (c) => {
+    return c.json(await getVocabularyStatsForUser(c.var.user.id, c.req.valid("query")));
   })
-  .patch(
-    "/:id",
-    validate("param", VocabularyIdParamSchema),
-    validate("json", VocabularyUpdateInputSchema),
-    async (c) => {
-      const { id } = c.req.valid("param");
-      const updated = await updateVocabularyItemForUser(c.var.user.id, id, c.req.valid("json"));
-      return c.json(updated);
-    },
-  )
-  .delete("/:id", validate("param", VocabularyIdParamSchema), async (c) => {
-    await deleteVocabularyItemForUser(c.var.user.id, c.req.valid("param").id);
-    return c.body(null, 204);
+  // Before "/:id" so "settings" is never read as a word id.
+  .route("/settings", studySettingsRoutes)
+  .patch("/:id", idParam, validate("json", VocabularyUpdateInputSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    return c.json(await updateVocabularyItemForUser(c.var.user.id, id, c.req.valid("json")));
+  })
+  .delete("/:id", idParam, validate("query", CardDeleteQuerySchema), async (c) => {
+    const { id } = c.req.valid("param");
+    const undoId = await deleteCardForUser(c.var.user.id, id, c.req.valid("query").sessionId);
+    return undoId ? c.json({ undoId }) : c.body(null, 204);
+  })
+  .post("/:id/due", idParam, validate("json", CardDueInputSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    return c.json(await setCardDueForUser(c.var.user.id, id, c.req.valid("json")));
+  })
+  .post("/:id/reset", idParam, validate("json", CardResetInputSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    return c.json(await resetCardForUser(c.var.user.id, id, c.req.valid("json")));
+  })
+  .post("/:id/suspend", idParam, validate("json", CardSuspendInputSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    return c.json(await suspendCardForUser(c.var.user.id, id, c.req.valid("json")));
+  })
+  .post("/:id/bury", idParam, validate("json", CardBuryInputSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    return c.json(await buryCardForUser(c.var.user.id, id, c.req.valid("json").sessionId));
+  })
+  .post("/:id/grade", idParam, validate("json", CardGradeInputSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    return c.json(await gradeCardForUser(c.var.user.id, id, c.req.valid("json")));
+  })
+  .get("/:id/preview", idParam, async (c) => {
+    return c.json(await previewCardForUser(c.var.user.id, c.req.valid("param").id));
   });

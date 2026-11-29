@@ -1,24 +1,21 @@
 import { z } from "zod";
 import { PartOfSpeech } from "@/shared/enums";
 import { ContextSentenceSchema, TermSchema, TranslationSchema } from "@/shared/vocabulary/schema";
-import { SET_MAX_DEPTH, SET_PATH_SEPARATOR, SetNameSchema } from "@/shared/vocabulary/set-schema";
+import { flattenDeckPath } from "@/shared/vocabulary/deck-name";
+import { SetNameSchema } from "@/shared/vocabulary/set-schema";
 
 export const IMPORT_MAX_ROWS = 2000;
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 
-/** "IELTS :: Unit 1" → "IELTS::Unit 1"; every segment is a valid set name. */
-const DeckPathSchema = z
-  .string()
-  .transform((path) => path.split(SET_PATH_SEPARATOR))
-  .pipe(z.array(SetNameSchema).max(SET_MAX_DEPTH))
-  .transform((names) => names.join(SET_PATH_SEPARATOR));
+/** "IELTS::Unit 1" → "IELTS - Unit 1". */
+const DeckNameSchema = z.string().transform(flattenDeckPath).pipe(SetNameSchema);
 
 export const VocabularyImportRowSchema = z.object({
   term: TermSchema,
   translation: TranslationSchema,
   partofSpeech: z.nativeEnum(PartOfSpeech),
   contextSentence: ContextSentenceSchema.optional(),
-  deckPath: DeckPathSchema.optional(),
+  deckName: DeckNameSchema.optional(),
 });
 
 export type VocabularyImportRow = z.output<typeof VocabularyImportRowSchema>;
@@ -35,7 +32,7 @@ export type VocabularyImportInput = z.output<typeof VocabularyImportInputSchema>
 export const VocabularyImportResultSchema = z.object({
   created: z.number().int().nonnegative(),
   skippedDuplicates: z.number().int().nonnegative(),
-  /** Paths of the sets the import made. */
+  /** Names of the sets the import made. */
   decksCreated: z.array(z.string()),
 });
 

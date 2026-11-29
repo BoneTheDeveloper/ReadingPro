@@ -118,7 +118,7 @@ describe("deck generator service", () => {
     expect(preview.groups.flatMap((g) => g.items.map((i) => i.id))).toEqual([due.id, newOne.id]);
     expect(await usedUnits(userId)).toBe(1);
     // A preview saves nothing.
-    expect((await listVocabularySetsForUser(userId)).map((s) => s.path)).toEqual(["Mặc định", "Source"]);
+    expect((await listVocabularySetsForUser(userId)).map((s) => s.name)).toEqual(["Mặc định", "Source"]);
   });
 
   it("reports a model failure as ai.generation_failed and keeps the unit spent", async () => {
@@ -133,7 +133,7 @@ describe("deck generator service", () => {
     expect(await usedUnits(userId)).toBe(1);
   });
 
-  it("nests the groups under the parent and fills only what was empty", async () => {
+  it("files each group into its own set and fills only what was empty", async () => {
     const userId = await newUser();
     await save(userId, "gate");
     const kept = await save(userId, "ticket", { contextSentence: "My ticket is old." });
@@ -143,17 +143,18 @@ describe("deck generator service", () => {
     ]);
     const preview = await previewGeneratedDeckForUser(userId, { parentName: "Travel", size: 10 });
 
-    const parent = await confirmGeneratedDeckForUser(userId, accept(preview));
+    const sets = await confirmGeneratedDeckForUser(userId, accept(preview));
     // Confirming into the same names again reuses the sets.
     await confirmGeneratedDeckForUser(userId, accept(preview));
 
-    expect(parent).toMatchObject({ path: "Travel", itemCount: 0 });
-    expect(parent.totals.new).toBe(2);
-    expect((await listVocabularySetsForUser(userId)).map((s) => s.path)).toEqual([
+    expect(sets.map((s) => [s.name, s.itemCount])).toEqual([
+      ["Travel - Airport", 1],
+      ["Travel - Papers", 1],
+    ]);
+    expect((await listVocabularySetsForUser(userId)).map((s) => s.name)).toEqual([
       "Mặc định",
-      "Travel",
-      "Travel::Airport",
-      "Travel::Papers",
+      "Travel - Airport",
+      "Travel - Papers",
     ]);
     const items = new Map((await listVocabularyItemsForUser(userId)).map((i) => [i.term, i]));
     expect(items.get("gate")).toMatchObject({
@@ -200,6 +201,6 @@ describe("deck generator service", () => {
         groups: [{ name: "G", items: [{ id: theirs.id, partofSpeech: "NOUN" }] }],
       }),
     ).rejects.toMatchObject({ reason: "vocabulary.not_found" });
-    expect((await listVocabularySetsForUser(userId)).map((s) => s.path)).toEqual(["Mặc định"]);
+    expect((await listVocabularySetsForUser(userId)).map((s) => s.name)).toEqual(["Mặc định"]);
   });
 });

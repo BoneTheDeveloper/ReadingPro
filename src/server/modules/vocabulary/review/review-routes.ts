@@ -6,12 +6,14 @@ import {
   listDueCardsForUser,
   rateCardForUser,
   startReviewSessionForUser,
+  undoForUser,
 } from "./review-service";
 import {
   ReviewDueQuerySchema,
   ReviewRatingInputSchema,
   ReviewSessionCreateInputSchema,
   ReviewSessionIdParamSchema,
+  ReviewUndoInputSchema,
 } from "@/shared/vocabulary/review-schema";
 import type { AuthEnv } from "@/server/env";
 
@@ -30,8 +32,16 @@ export const reviewRoutes = new Hono<AuthEnv>()
     validate("json", ReviewRatingInputSchema),
     async (c) => {
       const { id } = c.req.valid("param");
-      const card = await rateCardForUser(c.var.user.id, id, c.req.valid("json"));
-      return c.json({ card });
+      return c.json(await rateCardForUser(c.var.user.id, id, c.req.valid("json")));
+    },
+  )
+  .post(
+    "/sessions/:id/undo",
+    validate("param", ReviewSessionIdParamSchema),
+    validate("json", ReviewUndoInputSchema),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      return c.json(await undoForUser(c.var.user.id, id, c.req.valid("json").undoId));
     },
   )
   .patch("/sessions/:id", validate("param", ReviewSessionIdParamSchema), async (c) => {

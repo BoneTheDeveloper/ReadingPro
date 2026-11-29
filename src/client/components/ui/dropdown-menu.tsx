@@ -78,7 +78,18 @@ function DropdownMenuSeparator({
   );
 }
 
+function DropdownMenuLabel({ className, ...props }: DropdownMenuPrimitive.DropdownMenuLabelProps) {
+  return (
+    <DropdownMenuPrimitive.Label
+      data-slot="dropdown-menu-label"
+      className={cn("px-2 py-1.5 text-sm", className)}
+      {...props}
+    />
+  );
+}
+
 export {
+  DropdownMenuLabel,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,

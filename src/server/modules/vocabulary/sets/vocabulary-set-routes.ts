@@ -39,8 +39,8 @@ export const vocabularySetRoutes = new Hono<AuthEnv>()
     return c.json(await previewGeneratedDeckForUser(c.var.user.id, c.req.valid("json")));
   })
   .post("/generate", validate("json", GeneratedDeckConfirmInputSchema), async (c) => {
-    const set = await confirmGeneratedDeckForUser(c.var.user.id, c.req.valid("json"));
-    return c.json(set, 201);
+    const sets = await confirmGeneratedDeckForUser(c.var.user.id, c.req.valid("json"));
+    return c.json(sets, 201);
   })
   .get("/:id", validate("param", VocabularySetIdParamSchema), async (c) => {
     return c.json(await getVocabularySetForUser(c.var.user.id, c.req.valid("param").id));

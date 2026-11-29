@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_ACCOUNTS, seedTestAccounts } from "./test-accounts.ts";
-import { signIn } from "./support.ts";
+import { openCreateDeck, signIn } from "./support.ts";
 
 test.beforeEach(async () => {
   await seedTestAccounts();
@@ -43,24 +43,23 @@ test("Pro previews an AI deck, saves it and studies the new example", async ({ p
     }),
   );
 
-  await page.goto("/vocabulary?tab=sets");
-  await page.getByRole("button", { name: "Tạo bộ" }).click();
+  await page.goto("/vocabulary");
+  await openCreateDeck(page);
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tên bộ").fill("Daily");
   await dialog.getByLabel("Tự động").click();
   await dialog.getByRole("button", { name: "Tạo bằng AI" }).click();
 
-  await expect(dialog.getByText("Daily::Kitchen")).toBeVisible();
+  await expect(dialog.getByText("Daily - Kitchen")).toBeVisible();
   await expect(dialog.getByText("Here is the gate we need.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Lưu bộ" })).toBeInViewport();
   await dialog.getByRole("button", { name: "Lưu bộ" }).click();
   await expect(dialog).toHaveCount(0);
 
   const row = (name: string) =>
-    page.getByTestId("deck-row").filter({ has: page.getByRole("button", { name, exact: true }) });
-  await expect(row("Daily")).toContainText("5");
-  await row("Travel").getByRole("link", { name: "Ôn tập" }).click();
-  await page.getByRole("button", { name: "Bắt đầu" }).click();
+    page.getByTestId("deck-row").filter({ has: page.getByRole("link", { name, exact: true }) });
+  await expect(row("Daily - Kitchen")).toContainText("3");
+  await row("Daily - Travel").getByRole("link", { name: "Học" }).click();
   await expect(page.getByTestId("cloze")).toHaveText("Here is the ____ we need.");
   await page.getByRole("button", { name: /Hiện đáp án/ }).click();
   await expect(page.getByText("Đây là gate.")).toBeVisible();
@@ -74,8 +73,8 @@ test("a running generation can be cancelled", async ({ page }) => {
   // Never answered, so the request stays in flight until the page drops it.
   await page.route("**/api/vocabulary-set/generate/preview", () => {});
 
-  await page.goto("/vocabulary?tab=sets");
-  await page.getByRole("button", { name: "Tạo bộ" }).click();
+  await page.goto("/vocabulary");
+  await openCreateDeck(page);
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tên bộ").fill("Daily");
   await dialog.getByLabel("Tự động").click();
@@ -121,8 +120,8 @@ test("a retry that fails keeps the preview, and the generator can be left", asyn
         }),
   );
 
-  await page.goto("/vocabulary?tab=sets");
-  await page.getByRole("button", { name: "Tạo bộ" }).click();
+  await page.goto("/vocabulary");
+  await openCreateDeck(page);
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tên bộ").fill("Daily");
   await dialog.getByLabel("Tự động").click();
@@ -140,8 +139,8 @@ test("a retry that fails keeps the preview, and the generator can be left", asyn
 
 test("Free users are not offered the generator", async ({ page }) => {
   await signIn(page, TEST_ACCOUNTS.free);
-  await page.goto("/vocabulary?tab=sets");
-  await page.getByRole("button", { name: "Tạo bộ" }).click();
+  await page.goto("/vocabulary");
+  await openCreateDeck(page);
 
   await expect(page.getByRole("dialog").getByLabel("Tên bộ")).toBeVisible();
   await expect(page.getByRole("dialog").getByLabel("Tự động")).toHaveCount(0);

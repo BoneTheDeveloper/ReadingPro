@@ -72,7 +72,7 @@ describe("vocabulary set service", () => {
 
     const set = await createVocabularySetForUser(userId, { name: "Mine", itemIds: [a, b, a] });
 
-    expect(set).toMatchObject({ name: "Mine", isDefault: false, dailyNewLimit: 10, itemCount: 2 });
+    expect(set).toMatchObject({ name: "Mine", isDefault: false, itemCount: 2, today: { new: 2, learning: 0, due: 0 } });
     expect(set.progress).toEqual({ new: 2, learning: 0, review: 0, relearning: 0 });
     expect(await setIdOf(a)).toBe(set.id);
     expect(await setIdOf(c)).toBe(await ensureDefaultSetForUser(userId));
@@ -100,125 +100,81 @@ describe("vocabulary set service", () => {
     });
   });
 
-  it("updates only the given fields", async () => {
+  it("counts what waits today, within the daily limits and without suspended words", async () => {
     const userId = await newUser();
-    const set = await createVocabularySetForUser(userId, { name: "Before", itemIds: [] });
-
-    const limited = await updateVocabularySetForUser(userId, set.id, { dailyNewLimit: 3 });
-    expect(limited).toMatchObject({ name: "Before", dailyNewLimit: 3 });
-
-    const renamed = await updateVocabularySetForUser(userId, set.id, { name: "After" });
-    expect(renamed).toMatchObject({ name: "After", dailyNewLimit: 3 });
-  });
-
-  it("builds the tree with paths and counts summed over each subtree", async () => {
-    const userId = await newUser();
-    const [a, b, c] = await saveWords(userId, ["a", "b", "c"]);
-    const ielts = await createVocabularySetForUser(userId, { name: "IELTS", itemIds: [a] });
-    const unit = await createVocabularySetForUser(userId, { name: "Unit 1", itemIds: [b], parentId: ielts.id });
-    await createVocabularySetForUser(userId, { name: "Part A", itemIds: [c], parentId: unit.id });
-    await createVocabularySetForUser(userId, { name: "Archive", itemIds: [] });
+    const [a, b, c, d, e] = await saveWords(userId, ["a", "b", "c", "d", "e"]);
+    const set = await createVocabularySetForUser(userId, { name: "S", itemIds: [a, b, c, d, e] });
+    await pool.query(`UPDATE "User" SET "dailyNewLimit" = 1 WHERE "id" = $1`, [userId]);
     await pool.query(
       `UPDATE "VocabularyItem" SET "status" = 'REVIEW', "dueAt" = now() - interval '1 day' WHERE "id" = $1`,
       [c],
     );
+    await pool.query(`UPDATE "VocabularyItem" SET "suspended" = true WHERE "id" = $1`, [d]);
+    await pool.query(`UPDATE "VocabularyItem" SET "buriedUntil" = now() + interval '1 hour' WHERE "id" = $1`, [e]);
 
-    const sets = await listVocabularySetsForUser(userId);
+    const result = await getVocabularySetForUser(userId, set.id);
 
-    expect(sets.map((s) => s.path)).toEqual([
-      "Mặc định",
-      "Archive",
-      "IELTS",
-      "IELTS::Unit 1",
-      "IELTS::Unit 1::Part A",
-    ]);
-    const top = sets.find((s) => s.id === ielts.id);
-    expect(top).toMatchObject({ parentId: null, itemCount: 1, dueCount: 0 });
-    expect(top?.totals).toEqual({ new: 2, learning: 0, review: 1, relearning: 0, due: 1 });
-    expect((await getVocabularySetForUser(userId, unit.id)).totals).toMatchObject({ new: 1, due: 1 });
+    expect(result.today).toEqual({ new: 1, learning: 0, due: 1 });
+    expect(result.itemCount).toBe(5);
+    expect(result.progress).toEqual({ new: 4, learning: 0, review: 1, relearning: 0 });
   });
 
-  it("keeps names unique among siblings only", async () => {
-    const userId = await newUser();
-    const a = await createVocabularySetForUser(userId, { name: "A", itemIds: [] });
-    const b = await createVocabularySetForUser(userId, { name: "B", itemIds: [] });
-    await createVocabularySetForUser(userId, { name: "Unit", itemIds: [], parentId: a.id });
-    const other = await createVocabularySetForUser(userId, { name: "Unit", itemIds: [], parentId: b.id });
-
-    await expect(updateVocabularySetForUser(userId, other.id, { parentId: a.id })).rejects.toMatchObject({
-      reason: "vocabulary_set.name_taken",
-    });
-  });
-
-  it("moves sets, but never into their own subtree or the default set anywhere", async () => {
-    const userId = await newUser();
-    const parent = await createVocabularySetForUser(userId, { name: "P", itemIds: [] });
-    const child = await createVocabularySetForUser(userId, { name: "C", itemIds: [], parentId: parent.id });
-    const defaultSetId = await ensureDefaultSetForUser(userId);
-
-    for (const parentId of [parent.id, child.id]) {
-      await expect(updateVocabularySetForUser(userId, parent.id, { parentId })).rejects.toMatchObject({
-        reason: "vocabulary_set.cycle",
-      });
-    }
-    await expect(updateVocabularySetForUser(userId, defaultSetId, { parentId: parent.id })).rejects.toMatchObject({
-      reason: "vocabulary_set.default_protected",
-    });
-
-    const moved = await updateVocabularySetForUser(userId, child.id, { parentId: null });
-    expect(moved).toMatchObject({ parentId: null, path: "C" });
-  });
-
-  it("nests five levels at most, counting what moves along", async () => {
-    const userId = await newUser();
-    const chain: string[] = [];
-    for (const name of ["1", "2", "3", "4", "5"]) {
-      chain.push((await createVocabularySetForUser(userId, { name, itemIds: [], parentId: chain.at(-1) })).id);
-    }
-    const tooDeep = { reason: "vocabulary_set.too_deep" };
-
-    await expect(
-      createVocabularySetForUser(userId, { name: "6", itemIds: [], parentId: chain[4] }),
-    ).rejects.toMatchObject(tooDeep);
-
-    const pair = await createVocabularySetForUser(userId, { name: "A", itemIds: [] });
-    await createVocabularySetForUser(userId, { name: "B", itemIds: [], parentId: pair.id });
-    await expect(updateVocabularySetForUser(userId, pair.id, { parentId: chain[3] })).rejects.toMatchObject(tooDeep);
-    expect(await updateVocabularySetForUser(userId, pair.id, { parentId: chain[2] })).toMatchObject({ path: "1::2::3::A" });
-  });
-
-  it("rejects another user's set as a parent", async () => {
+  it("renames only the caller's own set", async () => {
     const [userId, otherId] = [await newUser(), await newUser()];
-    const theirs = await createVocabularySetForUser(otherId, { name: "Theirs", itemIds: [] });
-    const mine = await createVocabularySetForUser(userId, { name: "Mine", itemIds: [] });
+    const set = await createVocabularySetForUser(userId, { name: "Before", itemIds: [] });
 
-    await expect(
-      createVocabularySetForUser(userId, { name: "X", itemIds: [], parentId: theirs.id }),
-    ).rejects.toMatchObject({ reason: "vocabulary_set.not_found" });
-    await expect(updateVocabularySetForUser(userId, mine.id, { parentId: theirs.id })).rejects.toMatchObject({
+    expect(await updateVocabularySetForUser(userId, set.id, { name: "After" })).toMatchObject({ name: "After" });
+    await expect(updateVocabularySetForUser(otherId, set.id, { name: "Stolen" })).rejects.toMatchObject({
       reason: "vocabulary_set.not_found",
     });
   });
 
-  it("deletes a set with its subsets and their words, but never the default set", async () => {
+  it("deletes a set with its words", async () => {
     const userId = await newUser();
     const [a, b, kept] = await saveWords(userId, ["a", "b", "kept"]);
     const defaultSetId = await ensureDefaultSetForUser(userId);
-    const parent = await createVocabularySetForUser(userId, { name: "Temp", itemIds: [a] });
-    const child = await createVocabularySetForUser(userId, { name: "Sub", itemIds: [b], parentId: parent.id });
+    const set = await createVocabularySetForUser(userId, { name: "Temp", itemIds: [a, b] });
 
-    await expect(deleteVocabularySetForUser(userId, defaultSetId)).rejects.toMatchObject({
-      reason: "vocabulary_set.default_protected",
-    });
-
-    expect(await deleteVocabularySetForUser(userId, parent.id)).toBe(2);
+    expect(await deleteVocabularySetForUser(userId, set.id)).toBe(2);
 
     const sets = await listVocabularySetsForUser(userId);
     expect(sets.map((s) => s.id)).toEqual([defaultSetId]);
     expect(sets[0].items.map((i) => i.id)).toEqual([kept]);
-    await expect(getVocabularySetForUser(userId, child.id)).rejects.toMatchObject({
-      reason: "vocabulary_set.not_found",
-    });
+  });
+
+  it("gives the default role to the oldest other set when the default set is deleted", async () => {
+    const userId = await newUser();
+    const defaultSetId = await ensureDefaultSetForUser(userId);
+    const older = await createVocabularySetForUser(userId, { name: "Zulu", itemIds: [] });
+    await createVocabularySetForUser(userId, { name: "Alpha", itemIds: [] });
+
+    await deleteVocabularySetForUser(userId, defaultSetId);
+
+    const sets = await listVocabularySetsForUser(userId);
+    expect(sets.map((s) => [s.name, s.isDefault])).toEqual([
+      ["Zulu", true],
+      ["Alpha", false],
+    ]);
+    const [word] = await saveWords(userId, ["later"]);
+    expect(await setIdOf(word)).toBe(older.id);
+  });
+
+  it("makes an empty default set when the only set is deleted", async () => {
+    const userId = await newUser();
+    await saveWords(userId, ["gone"]);
+    const first = await ensureDefaultSetForUser(userId);
+
+    expect(await deleteVocabularySetForUser(userId, first)).toBe(1);
+
+    // Read the table: listing would create the set by itself.
+    const { rows } = await pool.query(
+      `SELECT "id", "name", "isDefault" FROM "VocabularySet" WHERE "userId" = $1`,
+      [userId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ name: "Mặc định", isDefault: true });
+    expect(rows[0].id).not.toBe(first);
+    expect((await listVocabularySetsForUser(userId))[0].itemCount).toBe(0);
   });
 
   it("adds words to a set and removes one back to the default set", async () => {

@@ -18,14 +18,17 @@ export type VocabularyItemRow = ScheduleState & {
   contextGenerated: boolean;
   passageId: string | null;
   vocabularySetId: string;
+  suspended: boolean;
+  buriedUntil: Date | null;
+  requeuedAt: Date | null;
 };
 
-const ITEM_COLUMN_NAMES = [
+export const ITEM_COLUMN_NAMES = [
   "id", "userId", "term", "targetLanguage", "translation", "sourceLanguage", "partofSpeech",
   "createdAt", "updatedAt", "contextSentence", "contextTranslation",
   "contextGenerated", "difficulty", "dueAt", "lapses",
   "lastReviewAt", "learningSteps", "passageId", "reps", "scheduledDays", "stability", "status",
-  "vocabularySetId",
+  "vocabularySetId", "suspended", "buriedUntil", "requeuedAt",
 ] as const satisfies readonly (keyof VocabularyItemRow)[];
 
 /** Every item column, optionally qualified with a table alias for joins. */
@@ -182,14 +185,34 @@ export async function deleteVocabularyItem(
   return rowCount === 1;
 }
 
+export async function findItemForUser(
+  userId: string,
+  id: string,
+  db: Queryable = pool,
+): Promise<VocabularyItemRow | null> {
+  const { rows } = await db.query<VocabularyItemRow>(
+    `SELECT ${itemColumns()} FROM "VocabularyItem" WHERE "id" = $1 AND "userId" = $2`,
+    [id, userId],
+  );
+  return rows[0] ?? null;
+}
+
 /**
- * Edits the user-owned fields; `undefined` leaves a field unchanged. Null when
- * the user owns no word with this id.
+ * Edits the user-owned fields; `undefined` leaves a field unchanged and a null
+ * `contextSentence` removes it. A changed sentence is the user's own, so it
+ * loses the generator's translation and mark. Null when the user owns no word
+ * with this id.
  */
 export async function updateVocabularyItem(
   userId: string,
   id: string,
-  fields: { term?: string; translation?: string; partofSpeech?: PartOfSpeech },
+  fields: {
+    term?: string;
+    translation?: string;
+    partofSpeech?: PartOfSpeech;
+    contextSentence?: string | null;
+    vocabularySetId?: string;
+  },
   db: Queryable = pool,
 ): Promise<VocabularyItemRow | null> {
   const { rows } = await db.query<VocabularyItemRow>(
@@ -197,20 +220,60 @@ export async function updateVocabularyItem(
      SET "term" = COALESCE($3, "term"),
          "translation" = COALESCE($4, "translation"),
          "partofSpeech" = COALESCE($5::"PartOfSpeech", "partofSpeech"),
+         "contextSentence" = CASE WHEN $6::boolean THEN $7 ELSE "contextSentence" END,
+         "contextTranslation" = CASE WHEN $6::boolean AND "contextSentence" IS DISTINCT FROM $7
+                                     THEN NULL ELSE "contextTranslation" END,
+         "contextGenerated" = "contextGenerated"
+                              AND NOT ($6::boolean AND "contextSentence" IS DISTINCT FROM $7),
+         "vocabularySetId" = COALESCE($8::uuid, "vocabularySetId"),
          "updatedAt" = now()
      WHERE "id" = $1 AND "userId" = $2
      RETURNING ${itemColumns()}`,
-    [id, userId, fields.term ?? null, fields.translation ?? null, fields.partofSpeech ?? null],
+    [
+      id,
+      userId,
+      fields.term ?? null,
+      fields.translation ?? null,
+      fields.partofSpeech ?? null,
+      fields.contextSentence !== undefined,
+      fields.contextSentence ?? null,
+      fields.vocabularySetId ?? null,
+    ],
   );
   return rows[0] ?? null;
 }
 
+/** Writes the card's study flags; `undefined` leaves one unchanged. */
+export async function updateCardFlags(
+  id: string,
+  flags: { suspended?: boolean; buriedUntil?: Date; requeuedAt?: Date | null },
+  db: Queryable = pool,
+): Promise<void> {
+  await db.query(
+    `UPDATE "VocabularyItem"
+     SET "suspended" = COALESCE($2::boolean, "suspended"),
+         "buriedUntil" = COALESCE($3::timestamptz, "buriedUntil"),
+         "requeuedAt" = CASE WHEN $4::boolean THEN $5::timestamptz ELSE "requeuedAt" END,
+         "updatedAt" = now()
+     WHERE "id" = $1`,
+    [
+      id,
+      flags.suspended ?? null,
+      flags.buriedUntil ?? null,
+      flags.requeuedAt !== undefined,
+      flags.requeuedAt ?? null,
+    ],
+  );
+}
+
+/** Suspended words are left out of the status counts and counted on their own. */
 export async function countVocabularyItemsByStatus(
   userId: string,
   db: Queryable = pool,
-): Promise<{ status: VocabularyStatus; count: number }[]> {
-  const { rows } = await db.query<{ status: VocabularyStatus; count: number }>(
-    `SELECT "status", COUNT(*)::int AS "count"
+): Promise<{ status: VocabularyStatus; count: number; suspended: number }[]> {
+  const { rows } = await db.query<{ status: VocabularyStatus; count: number; suspended: number }>(
+    `SELECT "status", (COUNT(*) FILTER (WHERE NOT "suspended"))::int AS "count",
+            (COUNT(*) FILTER (WHERE "suspended"))::int AS "suspended"
      FROM "VocabularyItem" WHERE "userId" = $1
      GROUP BY "status"`,
     [userId],

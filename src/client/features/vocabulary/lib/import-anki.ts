@@ -186,7 +186,7 @@ export function parseAnkiText(input: string): ParsedImport {
     const parsed = VocabularyImportRowSchema.safeParse({
       term: header.html ? stripHtml(front) : front,
       ...(header.html ? decodeBack(back) : { translation: back, partofSpeech: "OTHER" }),
-      ...(deckPath && { deckPath }),
+      ...(deckPath && { deckName: deckPath }),
     });
     if (parsed.success) {
       result.rows.push(parsed.data);
