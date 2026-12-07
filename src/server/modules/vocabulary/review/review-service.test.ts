@@ -22,7 +22,9 @@ async function newUser() {
   return id;
 }
 
-/** Saves the words with createdAt one minute apart, in the given order. */
+const itemOfCard = new Map<string, string>();
+
+/** Saves the words with createdAt one minute apart, in the given order. Returns their card ids. */
 async function saveWords(userId: string, terms: string[], passageId?: string): Promise<string[]> {
   const ids: string[] = [];
   for (const [index, term] of terms.entries()) {
@@ -34,30 +36,34 @@ async function saveWords(userId: string, terms: string[], passageId?: string): P
       partofSpeech: "NOUN",
       passageId,
     });
-    await pool.query(
-      `UPDATE "VocabularyItem" SET "createdAt" = now() - ($2 || ' minutes')::interval WHERE "id" = $1`,
-      [item.id, String(terms.length - index)],
-    );
-    ids.push(item.id);
+    for (const table of ["VocabularyItem", "VocabularyCard"]) {
+      await pool.query(
+        `UPDATE "${table}" SET "createdAt" = now() - ($2 || ' minutes')::interval
+         WHERE "${table === "VocabularyItem" ? "id" : "itemId"}" = $1`,
+        [item.id, String(terms.length - index)],
+      );
+    }
+    ids.push(item.cards[0].id);
+    itemOfCard.set(item.cards[0].id, item.id);
   }
   return ids;
 }
 
-async function makeDue(itemId: string, daysAgo: number) {
+async function makeDue(cardId: string, daysAgo: number) {
   await pool.query(
-    `UPDATE "VocabularyItem"
+    `UPDATE "VocabularyCard"
      SET "status" = 'REVIEW', "dueAt" = now() - ($2 || ' days')::interval,
          "stability" = 5, "difficulty" = 5, "reps" = 3, "scheduledDays" = 4,
          "lastReviewAt" = now() - interval '5 days'
      WHERE "id" = $1`,
-    [itemId, String(daysAgo)],
+    [cardId, String(daysAgo)],
   );
 }
 
-async function logsFor(itemId: string) {
+async function logsFor(cardId: string) {
   const { rows } = await pool.query<{ rating: string; status: string; sessionId: string }>(
-    `SELECT "rating", "status", "sessionId" FROM "ReviewLog" WHERE "vocabularyItemId" = $1`,
-    [itemId],
+    `SELECT "rating", "status", "sessionId" FROM "ReviewLog" WHERE "cardId" = $1`,
+    [cardId],
   );
   return rows;
 }
@@ -97,7 +103,7 @@ describe("review service", () => {
 
     const session = await startReviewSessionForUser(userId);
     await rateCardForUser(userId, session.id, {
-      vocabularyItemId: a,
+      cardId: a,
       rating: "GOOD",
       clientReviewId: randomUUID(),
     });
@@ -110,7 +116,7 @@ describe("review service", () => {
   it("only lists cards of the requested set", async () => {
     const userId = await newUser();
     const [a, b] = await saveWords(userId, ["a", "b"]);
-    const set = await createVocabularySetForUser(userId, { name: "S", itemIds: [b] });
+    const set = await createVocabularySetForUser(userId, { name: "S", itemIds: [itemOfCard.get(b)!] });
 
     expect((await listDueCardsForUser(userId, set.id)).cards.map((x) => x.id)).toEqual([b]);
     expect((await listDueCardsForUser(userId)).cards.map((x) => x.id)).toEqual([a, b]);
@@ -123,8 +129,8 @@ describe("review service", () => {
     const userId = await newUser();
     const [d1, d2, d3, suspended, buried] = await saveWords(userId, ["d1", "d2", "d3", "s", "b"]);
     for (const [index, id] of [d1, d2, d3].entries()) await makeDue(id, 3 - index);
-    await pool.query(`UPDATE "VocabularyItem" SET "suspended" = true WHERE "id" = $1`, [suspended]);
-    await pool.query(`UPDATE "VocabularyItem" SET "buriedUntil" = now() + interval '1 hour' WHERE "id" = $1`, [buried]);
+    await pool.query(`UPDATE "VocabularyCard" SET "suspended" = true WHERE "id" = $1`, [suspended]);
+    await pool.query(`UPDATE "VocabularyCard" SET "buriedUntil" = now() + interval '1 hour' WHERE "id" = $1`, [buried]);
     await pool.query(`UPDATE "User" SET "dailyReviewLimit" = 2 WHERE "id" = $1`, [userId]);
 
     expect((await listDueCardsForUser(userId)).cards.map((c) => c.id)).toEqual([d1, d2]);
@@ -135,7 +141,7 @@ describe("review service", () => {
     const [n1, n2, due] = await saveWords(userId, ["n1", "n2", "due"]);
     await makeDue(due, 1);
     await pool.query(`UPDATE "User" SET "studyOrder" = 'newFirst' WHERE "id" = $1`, [userId]);
-    await pool.query(`UPDATE "VocabularyItem" SET "requeuedAt" = now() WHERE "id" = $1`, [n1]);
+    await pool.query(`UPDATE "VocabularyCard" SET "requeuedAt" = now() WHERE "id" = $1`, [n1]);
 
     expect((await listDueCardsForUser(userId)).cards.map((c) => c.id)).toEqual([n2, n1, due]);
   });
@@ -145,7 +151,7 @@ describe("review service", () => {
     const [due] = await saveWords(userId, ["due"]);
     await makeDue(due, 2);
     const session = await startReviewSessionForUser(userId);
-    const rating = { vocabularyItemId: due, rating: "GOOD" as const, clientReviewId: randomUUID() };
+    const rating = { cardId: due, rating: "GOOD" as const, clientReviewId: randomUUID() };
 
     const { card, undoId } = await rateCardForUser(userId, session.id, rating);
 
@@ -165,7 +171,7 @@ describe("review service", () => {
     const userId = await newUser();
     const [word] = await saveWords(userId, ["race"]);
     const session = await startReviewSessionForUser(userId);
-    const rating = { vocabularyItemId: word, rating: "AGAIN" as const, clientReviewId: randomUUID() };
+    const rating = { cardId: word, rating: "AGAIN" as const, clientReviewId: randomUUID() };
 
     const [first, second] = await Promise.all([
       rateCardForUser(userId, session.id, rating),
@@ -178,22 +184,22 @@ describe("review service", () => {
     expect(await cardsReviewed(session.id)).toBe(1);
   });
 
-  it("treats another user's clientReviewId as an unknown word", async () => {
+  it("treats another user's clientReviewId as an unknown card", async () => {
     const [userId, otherId] = [await newUser(), await newUser()];
     const [mine] = await saveWords(userId, ["mine"]);
     const [theirs] = await saveWords(otherId, ["theirs"]);
     const theirSession = await startReviewSessionForUser(otherId);
     const clientReviewId = randomUUID();
     await rateCardForUser(otherId, theirSession.id, {
-      vocabularyItemId: theirs,
+      cardId: theirs,
       rating: "GOOD",
       clientReviewId,
     });
     const session = await startReviewSessionForUser(userId);
 
     await expect(
-      rateCardForUser(userId, session.id, { vocabularyItemId: mine, rating: "GOOD", clientReviewId }),
-    ).rejects.toMatchObject({ reason: "vocabulary.not_found" });
+      rateCardForUser(userId, session.id, { cardId: mine, rating: "GOOD", clientReviewId }),
+    ).rejects.toMatchObject({ reason: "vocabulary.card_not_found" });
   });
 
   it("rejects a rating in an ended or unknown session", async () => {
@@ -201,7 +207,7 @@ describe("review service", () => {
     const [word] = await saveWords(userId, ["w"]);
     const session = await startReviewSessionForUser(userId);
     await endReviewSessionForUser(userId, session.id);
-    const rating = { vocabularyItemId: word, rating: "GOOD" as const, clientReviewId: randomUUID() };
+    const rating = { cardId: word, rating: "GOOD" as const, clientReviewId: randomUUID() };
 
     await expect(rateCardForUser(userId, session.id, rating)).rejects.toMatchObject({
       reason: "review.session_ended",
@@ -210,6 +216,28 @@ describe("review service", () => {
       reason: "review.session_not_found",
     });
     expect(await logsFor(word)).toEqual([]);
+  });
+
+  it("shows each word's one card with its note type's template", async () => {
+    const userId = await newUser();
+    const store = (term: string, noteType: "basic" | "basic_typing" | "cloze") =>
+      storeVocabularyItemForUser(userId, {
+        term,
+        translation: `${term} nghĩa`,
+        sourceLanguage: "en",
+        targetLanguage: "vi",
+        partofSpeech: "OTHER",
+        noteType,
+        contextSentence: `A ${term} here.`,
+      });
+    const words = [await store("plain", "basic"), await store("typed", "basic_typing"), await store("blank", "cloze")];
+
+    const queue = await listDueCardsForUser(userId);
+    expect(queue.cards.map((c) => [c.itemId, c.template])).toEqual([
+      [words[0].id, "forward"],
+      [words[1].id, "typing"],
+      [words[2].id, "cloze"],
+    ]);
   });
 
   it("keeps the first end time when a session is ended twice", async () => {

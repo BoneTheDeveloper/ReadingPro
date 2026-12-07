@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PartOfSpeech } from "@/shared/enums";
 import { VocabularyItemSchema, VocabularyStatusCountsSchema } from "@/shared/vocabulary/schema";
+import { NoteTypeSchema } from "@/shared/vocabulary/note-type";
 
 /** Separates deck paths in Anki files ("IELTS::Unit 1"), so a name cannot contain it. */
 export const SET_PATH_SEPARATOR = "::";
@@ -27,13 +28,15 @@ export const VocabularySetSchema = z.object({
   name: z.string(),
   /** The set new words land in when none is picked. */
   isDefault: z.boolean(),
+  /** The note type a word saved here gets when it names none. */
+  defaultNoteType: NoteTypeSchema,
   createdAt: z.coerce.date(),
   /** Most recent rating of any word in this set, from any review; null if never studied. */
   lastStudiedAt: z.coerce.date().nullable(),
   /** Whether that rating falls in the user's current local day. */
   studiedToday: z.boolean(),
   itemCount: z.number().int().nonnegative(),
-  /** Status counts of this set's words. */
+  /** Status counts of this set's cards. */
   progress: VocabularyStatusCountsSchema,
   /** Cards waiting today, within what is left of the daily limits. */
   today: z.object({
@@ -51,13 +54,29 @@ export const VocabularySetListResponseSchema = z.array(VocabularySetSchema);
 export const VocabularySetCreateInputSchema = z.object({
   name: SetNameSchema,
   itemIds: ItemIdsSchema.default([]),
+  defaultNoteType: NoteTypeSchema.optional(),
 });
 
 export type VocabularySetCreateInput = z.input<typeof VocabularySetCreateInputSchema>;
 
-export const VocabularySetUpdateInputSchema = z.object({ name: SetNameSchema });
+export const VocabularySetUpdateInputSchema = z
+  .object({
+    name: SetNameSchema.optional(),
+    defaultNoteType: NoteTypeSchema.optional(),
+    /** Also give the set's words the new default note type. */
+    applyToWords: z.boolean().optional(),
+  })
+  .refine((input) => input.name !== undefined || input.defaultNoteType !== undefined, {
+    message: "Nothing to update",
+  });
 
 export type VocabularySetUpdateInput = z.infer<typeof VocabularySetUpdateInputSchema>;
+
+export const VocabularySetUpdateResponseSchema = z.object({
+  set: VocabularySetSchema,
+  /** Words left on their type: a cloze needs a sentence that holds the word. */
+  wordsKept: z.number().int().nonnegative(),
+});
 
 /* AI deck generator: a preview the user confirms. */
 

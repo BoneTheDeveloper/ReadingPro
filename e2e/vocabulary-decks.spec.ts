@@ -39,7 +39,7 @@ test("creates, renames and deletes a deck", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Tạo", exact: true }).click();
   await expect(row(page, "Travel")).toBeVisible();
 
-  await menu(page, "Tác vụ cho bộ Travel", "Đổi tên");
+  await menu(page, "Tác vụ cho bộ Travel", "Cài đặt bộ");
   await page.getByRole("dialog").getByLabel("Tên bộ").fill("Mặc định");
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Đã có bộ cùng tên.");
   await page.getByRole("dialog").getByLabel("Tên bộ").fill("Journeys");

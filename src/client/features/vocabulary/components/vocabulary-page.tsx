@@ -15,14 +15,14 @@ import type { VocabularySet } from "@/shared/vocabulary/set-schema";
 import { vocabularySetQueries } from "../api/queries";
 import { AddWordDialog } from "./add-word-dialog";
 import { CreateDeckDialog } from "./create-deck-dialog";
-import { DeleteDeckDialog, RenameDeckDialog } from "./deck-action-dialog";
+import { DeleteDeckDialog, DeckSettingsDialog } from "./deck-action-dialog";
 import { DeckTable, type DeckAction } from "./deck-table";
 import { ExportDialog } from "./export-dialog";
 import { ImportDialog } from "./import-dialog";
 import { StudySettingsDialog } from "./study-settings-dialog";
 
 type Open =
-  | { type: "add" | "create" | "import" | "settings" }
+  | { type: "add" | "create" | "import" | "study-settings" }
   | { type: DeckAction; set: VocabularySet }
   | null;
 
@@ -45,7 +45,7 @@ export function VocabularyPageClient() {
             <Button asChild variant="outline" size="sm" className={HEADER_BUTTON}>
               <Link to="/vocabulary/browse">Duyệt</Link>
             </Button>
-            <Button variant="outline" size="sm" className={HEADER_BUTTON} onClick={() => setOpen({ type: "settings" })}>
+            <Button variant="outline" size="sm" className={HEADER_BUTTON} onClick={() => setOpen({ type: "study-settings" })}>
               <Settings />
               Cài đặt
             </Button>
@@ -72,8 +72,8 @@ export function VocabularyPageClient() {
       {open?.type === "add" && <AddWordDialog onClose={close} />}
       {open?.type === "create" && <CreateDeckDialog onClose={close} />}
       {open?.type === "import" && <ImportDialog onClose={close} />}
-      {open?.type === "settings" && <StudySettingsDialog onClose={close} />}
-      {open?.type === "rename" && <RenameDeckDialog set={open.set} onClose={close} />}
+      {open?.type === "study-settings" && <StudySettingsDialog onClose={close} />}
+      {open?.type === "settings" && <DeckSettingsDialog set={open.set} onClose={close} />}
       {open?.type === "export" && <ExportDialog sets={sets} initialSetId={open.set.id} onClose={close} />}
       {open?.type === "delete" && <DeleteDeckDialog set={open.set} onClose={close} />}
     </div>

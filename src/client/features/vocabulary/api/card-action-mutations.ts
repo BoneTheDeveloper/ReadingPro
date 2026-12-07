@@ -25,18 +25,21 @@ export type CardAction =
   | ({ type: "grade" } & CardGradeInput)
   | { type: "delete"; sessionId?: string };
 
+/** A card and the word it belongs to: a delete removes the whole word. */
+export type CardTarget = { cardId: string; itemId: string };
+
 /** Sends one action; returns what undoes it, when it was given a session. */
-export async function sendCardAction(id: string, action: CardAction): Promise<string | null> {
+export async function sendCardAction({ cardId, itemId }: CardTarget, action: CardAction): Promise<string | null> {
   if (action.type === "delete") {
     if (!action.sessionId) {
-      await fetchJson(`/api/vocabulary/${id}`, z.void(), { method: "DELETE" });
+      await fetchJson(`/api/vocabulary/${itemId}`, z.void(), { method: "DELETE" });
       return null;
     }
-    const url = `/api/vocabulary/${id}?sessionId=${action.sessionId}`;
+    const url = `/api/vocabulary/${itemId}?sessionId=${action.sessionId}&cardId=${cardId}`;
     return (await fetchJson(url, CardDeleteResponseSchema, { method: "DELETE" })).undoId;
   }
   const { type, ...body } = action;
-  return (await fetchJson(`/api/vocabulary/${id}/${type}`, CardActionResponseSchema, post(body)))
+  return (await fetchJson(`/api/vocabulary/cards/${cardId}/${type}`, CardActionResponseSchema, post(body)))
     .undoId;
 }
 
@@ -45,7 +48,7 @@ export function useCardActionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["vocabulary", "card-action"] as const,
-    mutationFn: ({ id, action }: { id: string; action: CardAction }) => sendCardAction(id, action),
+    mutationFn: ({ target, action }: { target: CardTarget; action: CardAction }) => sendCardAction(target, action),
     onSettled: () => queryClient.invalidateQueries({ queryKey: vocabularyQueries.all() }),
   });
 }

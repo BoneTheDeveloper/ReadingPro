@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { pool } from "@/server/lib/db";
 import { createTestUser, deleteTestUsers } from "@/server/test/users";
 import { createTestPassage } from "@/server/test/passages";
-import { createVocabularySetForUser } from "../sets/vocabulary-set-service";
+import { createVocabularySetForUser, updateVocabularySetForUser } from "../sets/vocabulary-set-service";
 import {
   listVocabularyItemsForUser,
   storeVocabularyItemForUser,
@@ -48,12 +48,12 @@ describe("vocabulary item service", () => {
   it("saves a duplicate when asked, as a separate word with its own schedule", async () => {
     const userId = await newUser();
     const first = await storeVocabularyItemForUser(userId, word("apple"));
-    await pool.query(`UPDATE "VocabularyItem" SET "status" = 'REVIEW', "reps" = 4 WHERE "id" = $1`, [first.id]);
+    await pool.query(`UPDATE "VocabularyCard" SET "status" = 'REVIEW', "reps" = 4 WHERE "itemId" = $1`, [first.id]);
 
     const again = await storeVocabularyItemForUser(userId, { ...word("apple"), allowDuplicate: true });
 
     expect(again.id).not.toBe(first.id);
-    expect(again).toMatchObject({ status: "NEW", reps: 0 });
+    expect(again.cards).toMatchObject([{ status: "NEW", reps: 0 }]);
     expect(await listVocabularyItemsForUser(userId)).toHaveLength(2);
   });
 
@@ -130,6 +130,58 @@ describe("vocabulary item service", () => {
     expect(await updateVocabularyItemForUser(userId, item.id, { contextSentence: null })).toMatchObject({
       contextSentence: null,
     });
+  });
+
+  it("takes the deck's default note type, and a cloze default falls back without a sentence", async () => {
+    const userId = await newUser();
+    const deck = await createVocabularySetForUser(userId, { name: "Cloze", itemIds: [], defaultNoteType: "cloze" });
+
+    const fits = await storeVocabularyItemForUser(userId, {
+      ...word("delay", { contextSentence: "The train was delayed." }),
+      vocabularySetId: deck.id,
+    });
+    const bare = await storeVocabularyItemForUser(userId, { ...word("bare"), vocabularySetId: deck.id });
+
+    expect(fits).toMatchObject({ noteType: "cloze", cards: [{ ordinal: 0 }] });
+    expect(bare.noteType).toBe("basic");
+    await expect(
+      storeVocabularyItemForUser(userId, { ...word("asked"), noteType: "cloze" }),
+    ).rejects.toMatchObject({ reason: "vocabulary.cloze_needs_sentence" });
+  });
+
+  it("changes the note type, keeping the word's one card and its schedule", async () => {
+    const userId = await newUser();
+    const item = await storeVocabularyItemForUser(userId, word("pair"));
+    const [card] = item.cards;
+    await pool.query(`UPDATE "VocabularyCard" SET "status" = 'REVIEW', "reps" = 3 WHERE "id" = $1`, [card.id]);
+
+    const typing = await updateVocabularyItemForUser(userId, item.id, { noteType: "basic_typing" });
+    expect(typing.noteType).toBe("basic_typing");
+    expect(typing.cards).toMatchObject([{ id: card.id, ordinal: 0, status: "REVIEW", reps: 3 }]);
+    await expect(updateVocabularyItemForUser(userId, item.id, { noteType: "cloze" })).rejects.toMatchObject({
+      reason: "vocabulary.cloze_needs_sentence",
+    });
+  });
+
+  it("applies a deck's new default note type to its words that fit it", async () => {
+    const userId = await newUser();
+    const deck = await createVocabularySetForUser(userId, { name: "D", itemIds: [] });
+    const withSentence = await storeVocabularyItemForUser(userId, {
+      ...word("rain", { contextSentence: "It will rain." }),
+      vocabularySetId: deck.id,
+    });
+    await storeVocabularyItemForUser(userId, { ...word("snow"), vocabularySetId: deck.id });
+
+    const { set, wordsKept } = await updateVocabularySetForUser(userId, deck.id, {
+      defaultNoteType: "cloze",
+      applyToWords: true,
+    });
+
+    expect(wordsKept).toBe(1);
+    expect(set.defaultNoteType).toBe("cloze");
+    const types = Object.fromEntries(set.items.map((i) => [i.term, i.noteType]));
+    expect(types).toEqual({ rain: "cloze", snow: "basic" });
+    expect(set.items.find((i) => i.id === withSentence.id)!.cards).toHaveLength(1);
   });
 
   it("does not update another user's word or move one into another user's set", async () => {

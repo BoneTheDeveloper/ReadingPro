@@ -1,31 +1,35 @@
 import { describe, expect, it } from "vitest";
-import type { VocabularyItem } from "@/shared/vocabulary/schema";
-import { browseItems, matchesFilter } from "./browse-filters";
+import type { VocabularyCard, VocabularyItem } from "@/shared/vocabulary/schema";
+import { browseRows, matchesFilter, toRows } from "./browse-filters";
 
 const now = new Date(2026, 10, 29, 12);
 const day = (offset: number, hour = 12) => new Date(2026, 10, 29 + offset, hour);
 
-const item = (term: string, fields: Partial<VocabularyItem> = {}) =>
+const card = (fields: Partial<VocabularyCard> = {}) =>
+  ({ id: crypto.randomUUID(), ordinal: 0, status: "REVIEW", dueAt: day(0), lastReviewAt: null, ...fields }) as VocabularyCard;
+
+const item = (term: string, cards: VocabularyCard[], fields: Partial<VocabularyItem> = {}) =>
   ({
+    id: crypto.randomUUID(),
     term,
     translation: `${term} nghĩa`,
-    status: "REVIEW",
     vocabularySetId: "d1",
-    dueAt: day(0),
     createdAt: day(-3),
-    lastReviewAt: null,
+    cards,
     ...fields,
   }) as VocabularyItem;
 
 const items = [
-  item("b", { dueAt: day(-1) }),
-  item("a", { dueAt: day(0, 23) }),
-  item("c", { status: "NEW", createdAt: day(0, 0), vocabularySetId: "d2" }),
-  item("d", { dueAt: day(1, 0), lastReviewAt: day(0, 1) }),
+  item("b", [card({ dueAt: day(-1) })]),
+  item("a", [card({ dueAt: day(0, 23) })]),
+  item("c", [card({ status: "NEW" })], { createdAt: day(0, 0), vocabularySetId: "d2" }),
+  item("d", [card({ dueAt: day(1, 0), lastReviewAt: day(0, 1) })]),
 ];
 
 const terms = (filter: Parameters<typeof matchesFilter>[1]) =>
-  items.filter((i) => matchesFilter(i, filter, now)).map((i) => i.term);
+  toRows(items)
+    .filter((row) => matchesFilter(row, filter, now))
+    .map((row) => row.item.term);
 
 describe("browse filters", () => {
   it("filters by today, status and deck", () => {
@@ -39,13 +43,14 @@ describe("browse filters", () => {
 
   it("searches term and translation and sorts new cards last by due date", () => {
     const sort = { key: "due" as const, dir: 1 as const };
+    const rows = toRows(items);
 
-    expect(browseItems(items, { filter: null, search: "", sort }, now).map((i) => i.term)).toEqual([
+    expect(browseRows(rows, { filter: null, search: "", sort }, now).map((r) => r.item.term)).toEqual([
       "b",
       "a",
       "d",
       "c",
     ]);
-    expect(browseItems(items, { filter: null, search: " A  NGH", sort }, now).map((i) => i.term)).toEqual(["a"]);
+    expect(browseRows(rows, { filter: null, search: " A  NGH", sort }, now).map((r) => r.item.term)).toEqual(["a"]);
   });
 });

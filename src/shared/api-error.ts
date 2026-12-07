@@ -26,6 +26,8 @@ export const ERROR_REASONS = {
   "dictionary.not_found": { status: 404, code: ERROR_CODES.NOT_FOUND },
   "word_lookup.not_found": { status: 404, code: ERROR_CODES.NOT_FOUND },
   "vocabulary.duplicate": { status: 409, code: ERROR_CODES.CONFLICT },
+  "vocabulary.card_not_found": { status: 404, code: ERROR_CODES.NOT_FOUND },
+  "vocabulary.cloze_needs_sentence": { status: 400, code: ERROR_CODES.VALIDATION },
   "vocabulary_set.not_found": { status: 404, code: ERROR_CODES.NOT_FOUND },
   "vocabulary_set.name_taken": { status: 409, code: ERROR_CODES.CONFLICT },
   "vocabulary_set.too_few_words": { status: 422, code: ERROR_CODES.VALIDATION },

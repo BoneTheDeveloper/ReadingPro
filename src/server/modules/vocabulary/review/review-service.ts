@@ -9,24 +9,27 @@ import type {
   ReviewSession,
   ReviewUndoResponse,
 } from "@/shared/vocabulary/review-schema";
+import { cardTemplate } from "@/shared/vocabulary/note-type";
 import { previewNextDue, schedule } from "../fsrs-scheduler";
 import { findSetForUser } from "../sets/vocabulary-set-repository";
-import type { VocabularyItemRow } from "../items/vocabulary-item-repository";
+import {
+  lockCardForUser,
+  updateCardSchedule,
+  type CardRow,
+} from "../cards/vocabulary-card-repository";
 import {
   createSession,
   decrementCardsReviewed,
   endSession,
-  findCardForUser,
   findLogByClientReviewId,
   findSessionForUser,
+  findStudyCardForUser,
   incrementCardsReviewed,
   insertReviewLog,
   listDueCards,
   listNewCards,
-  lockCardForUser,
   lockSessionForUser,
-  updateCardSchedule,
-  type CardRow,
+  type StudyCardRow,
 } from "./review-repository";
 import {
   deleteReviewLog,
@@ -44,10 +47,13 @@ import { orderQueue } from "./study-queue";
 
 type Scheduler = Awaited<ReturnType<typeof loadStudyUser>>["scheduler"];
 
-function toReviewCard(scheduler: Scheduler, row: CardRow, now: Date): ReviewCard {
+function toReviewCard(scheduler: Scheduler, row: StudyCardRow, now: Date): ReviewCard {
   return {
     id: row.id,
+    itemId: row.itemId,
     vocabularySetId: row.vocabularySetId,
+    noteType: row.noteType,
+    template: cardTemplate(row.noteType),
     term: row.term,
     translation: row.translation,
     partofSpeech: row.partofSpeech,
@@ -106,8 +112,8 @@ export async function startReviewSessionForUser(
 
 async function currentCard(userId: string, id: string): Promise<ReviewCard> {
   const { scheduler } = await loadStudyUser(userId);
-  const row = await findCardForUser(userId, id);
-  if (!row) throw new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
+  const row = await findStudyCardForUser(userId, id);
+  if (!row) throw new AppError("vocabulary.card_not_found", "VocabularyCard not found", { id });
   return toReviewCard(scheduler, row, new Date());
 }
 
@@ -126,18 +132,18 @@ export async function requireOpenSession(
   }
 }
 
-export async function requireLockedCard(
-  userId: string,
-  id: string,
-  tx: Queryable,
-): Promise<VocabularyItemRow> {
+export function cardNotFound(id: string) {
+  return new AppError("vocabulary.card_not_found", "VocabularyCard not found", { id });
+}
+
+export async function requireLockedCard(userId: string, id: string, tx: Queryable): Promise<CardRow> {
   const card = await lockCardForUser(userId, id, tx);
-  if (!card) throw new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
+  if (!card) throw cardNotFound(id);
   return card;
 }
 
 type Rating = {
-  vocabularyItemId: string;
+  cardId: string;
   rating: ReviewRating;
   clientReviewId: string;
   durationMs?: number;
@@ -152,19 +158,15 @@ export async function applyRating(
   userId: string,
   sessionId: string | null,
   input: Rating,
-): Promise<{ vocabularyItemId: string; undoId: string | null }> {
+): Promise<{ cardId: string; undoId: string | null }> {
   const { scheduler } = await loadStudyUser(userId);
 
   async function applied() {
     const log = await findLogByClientReviewId(input.clientReviewId);
     if (!log) return null;
-    // The id belongs to someone else's rating: answer as if the word did not exist.
-    if (log.userId !== userId) {
-      throw new AppError("vocabulary.not_found", "VocabularyItem not found", {
-        id: input.vocabularyItemId,
-      });
-    }
-    return { vocabularyItemId: log.vocabularyItemId, undoId: await findUndoByReviewLog(log.id) };
+    // The id belongs to someone else's rating: answer as if the card did not exist.
+    if (log.userId !== userId) throw cardNotFound(input.cardId);
+    return { cardId: log.cardId, undoId: await findUndoByReviewLog(log.id) };
   }
 
   const before = await applied();
@@ -173,14 +175,14 @@ export async function applyRating(
   try {
     const undoId = await withTransaction(async (tx) => {
       if (sessionId) await requireOpenSession(userId, sessionId, tx);
-      const card = await requireLockedCard(userId, input.vocabularyItemId, tx);
+      const card = await requireLockedCard(userId, input.cardId, tx);
 
       const now = new Date();
       const { next, elapsedDays } = schedule(scheduler, card, input.rating, now);
       const reviewLogId = await insertReviewLog(
         {
           userId,
-          vocabularyItemId: card.id,
+          cardId: card.id,
           sessionId,
           clientReviewId: input.clientReviewId,
           rating: input.rating,
@@ -198,7 +200,7 @@ export async function applyRating(
       );
       const undo = sessionId
         ? await insertUndoSnapshot(
-            { sessionId, userId, vocabularyItemId: card.id, action: "rate", reviewLogId },
+            { sessionId, userId, cardId: card.id, action: "rate", reviewLogId },
             tx,
           )
         : null;
@@ -207,7 +209,7 @@ export async function applyRating(
       if (sessionId) await incrementCardsReviewed(sessionId, tx);
       return undo;
     });
-    return { vocabularyItemId: input.vocabularyItemId, undoId };
+    return { cardId: input.cardId, undoId };
   } catch (error) {
     // Two copies of the same request raced; the other one applied the rating.
     if (!isUniqueViolation(error)) throw error;
@@ -222,8 +224,8 @@ export async function rateCardForUser(
   sessionId: string,
   input: ReviewRatingInput,
 ): Promise<ReviewRatingResponse> {
-  const { vocabularyItemId, undoId } = await applyRating(userId, sessionId, input);
-  return { card: await currentCard(userId, vocabularyItemId), undoId };
+  const { cardId, undoId } = await applyRating(userId, sessionId, input);
+  return { card: await currentCard(userId, cardId), undoId };
 }
 
 /**
@@ -242,7 +244,7 @@ export async function undoForUser(
       throw new AppError("review.undo_stale", "Not the newest action of the session", { undoId });
     }
     if (!(await restoreSnapshot(latest, tx))) {
-      throw new AppError("review.undo_conflict", "The word changed since the action", { undoId });
+      throw new AppError("review.undo_conflict", "The card changed since the action", { undoId });
     }
     if (latest.action === "rate" && latest.reviewLogId) {
       await deleteReviewLog(latest.reviewLogId, tx);
@@ -251,7 +253,7 @@ export async function undoForUser(
     await deleteUndo(latest.id, tx);
     return latest;
   });
-  return { card: await currentCard(userId, entry.vocabularyItemId), action: entry.action };
+  return { card: await currentCard(userId, entry.cardId), action: entry.action };
 }
 
 export async function endReviewSessionForUser(

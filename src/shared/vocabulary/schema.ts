@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PartOfSpeech, VocabularyStatus } from "@/shared/enums";
+import { NoteTypeSchema } from "./note-type";
 
 /** Two saves are the same word when term and translation match after this. */
 const normalizeVocabularyText = (value: string) =>
@@ -23,11 +24,33 @@ export const VocabularyInputSchema = z.object({
   vocabularySetId: z.string().uuid().optional(),
   /* Saves even when the same term and translation exist already. */
   allowDuplicate: z.boolean().optional(),
+  /* The deck's default note type when absent. */
+  noteType: NoteTypeSchema.optional(),
 });
 
 export type VocabularyInput = z.input<typeof VocabularyInputSchema>;
 export type VocabularyInputParsed = z.output<typeof VocabularyInputSchema>;
 
+/** One card of a word, with its own schedule. */
+const VocabularyCardSchema = z.object({
+  id: z.string().uuid(),
+  /* 0 is the note type's first card, 1 its reverse card. */
+  ordinal: z.number().int().min(0).max(1),
+  status: z.nativeEnum(VocabularyStatus),
+  dueAt: z.coerce.date(),
+  lastReviewAt: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+  /* Left out of study until switched back on. */
+  suspended: z.boolean(),
+  /* Left out of study until this moment. */
+  buriedUntil: z.coerce.date().nullable(),
+  reps: z.number().int().nonnegative(),
+  lapses: z.number().int().nonnegative(),
+});
+
+export type VocabularyCard = z.infer<typeof VocabularyCardSchema>;
+
+/** A saved word (an Anki note) and its cards, first card first. */
 export const VocabularyItemSchema = z.object({
   id: z.string().uuid(),
   term: z.string(),
@@ -35,9 +58,7 @@ export const VocabularyItemSchema = z.object({
   sourceLanguage: z.string(),
   targetLanguage: z.string(),
   partofSpeech: z.nativeEnum(PartOfSpeech),
-  status: z.nativeEnum(VocabularyStatus),
-  dueAt: z.coerce.date(),
-  lastReviewAt: z.coerce.date().nullable(),
+  noteType: NoteTypeSchema,
   contextSentence: z.string().nullable(),
   /* Vietnamese for an example sentence the generator wrote. */
   contextTranslation: z.string().nullable(),
@@ -46,12 +67,7 @@ export const VocabularyItemSchema = z.object({
   passageId: z.string().uuid().nullable(),
   vocabularySetId: z.string().uuid(),
   createdAt: z.coerce.date(),
-  /* Left out of study until switched back on. */
-  suspended: z.boolean(),
-  /* Left out of study until this moment. */
-  buriedUntil: z.coerce.date().nullable(),
-  reps: z.number().int().nonnegative(),
-  lapses: z.number().int().nonnegative(),
+  cards: z.array(VocabularyCardSchema),
 });
 
 export type VocabularyItem = z.infer<typeof VocabularyItemSchema>;
@@ -83,6 +99,8 @@ export const VocabularyUpdateInputSchema = z
     /* Null removes the example sentence. */
     contextSentence: ContextSentenceSchema.nullable(),
     vocabularySetId: z.string().uuid(),
+    /* A changed type adds the cards it lacks as new and deletes the ones it no longer has. */
+    noteType: NoteTypeSchema,
   })
   .partial()
   .refine((input) => Object.values(input).some((value) => value !== undefined), {

@@ -27,7 +27,8 @@ type ClientErrorReason =
   | "import.term_too_long"
   | "import.translation_too_long"
   | "import.sentence_too_long"
-  | "import.invalid_deck";
+  | "import.invalid_deck"
+  | "import.cloze_needs_sentence";
 
 export type ErrorMessageKey = ErrorReason | ClientErrorReason;
 
@@ -58,6 +59,8 @@ const MESSAGES: Record<ErrorMessageKey, string> = {
   "dictionary.not_found": "Không có trong từ điển.",
   "word_lookup.not_found": "Không tìm thấy lượt tra từ này.",
   "vocabulary.duplicate": "Từ này với nghĩa này đã có trong kho từ.",
+  "vocabulary.card_not_found": "Không tìm thấy thẻ.",
+  "vocabulary.cloze_needs_sentence": "Thẻ điền từ cần câu ví dụ có chứa từ này.",
   "vocabulary_set.not_found": "Không tìm thấy bộ từ.",
   "vocabulary_set.name_taken": "Đã có bộ từ mang tên này.",
   "vocabulary_set.too_few_words": "Cần ít nhất 2 từ đến hạn hoặc từ mới trong bộ nguồn.",
@@ -94,6 +97,7 @@ const MESSAGES: Record<ErrorMessageKey, string> = {
   "import.translation_too_long": "nghĩa dài quá 200 ký tự",
   "import.sentence_too_long": "câu ví dụ dài quá 1000 ký tự",
   "import.invalid_deck": "tên bộ không hợp lệ (tối đa 5 cấp, mỗi tên 60 ký tự)",
+  "import.cloze_needs_sentence": "thẻ điền từ thiếu câu chứa từ",
 };
 
 /** Better Auth error codes the sign-in, sign-up and OTP screens can receive. */

@@ -20,7 +20,6 @@ function toStudySettings(row: Row | null): StudySettings {
     newCardOrder: row.newCardOrder,
     studyOrder: row.studyOrder,
     level: level ?? "normal",
-    autoSpeak: row.autoSpeak,
   };
 }
 

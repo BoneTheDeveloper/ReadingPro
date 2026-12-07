@@ -42,10 +42,13 @@ export function takeBack(state: StudyState, card: ReviewCard): StudyState {
   };
 }
 
-/** Applies an edit to every copy of the card, including those a step may bring back. */
-export function editCard(state: StudyState, id: string, fields: Partial<ReviewCard>): StudyState {
+/**
+ * Applies an edit of a word to every card of it, including those a step may
+ * bring back.
+ */
+export function editCard(state: StudyState, itemId: string, fields: Partial<ReviewCard>): StudyState {
   const edit = (queue: ReviewCard[]) =>
-    queue.map((card) => (card.id === id ? { ...card, ...fields } : card));
+    queue.map((card) => (card.itemId === itemId ? { ...card, ...fields } : card));
   return {
     ...state,
     queue: edit(state.queue),

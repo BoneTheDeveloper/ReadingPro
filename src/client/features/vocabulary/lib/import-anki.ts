@@ -1,9 +1,11 @@
-// Reads Anki's text format: what export-anki.ts writes, and Anki's own
-// "Notes in Plain Text" export of Basic notes
+// Reads Anki's text format: what export-decks.ts writes, and Anki's own
+// "Notes in Plain Text" export of notes of its default types
 // (https://docs.ankiweb.net/importing/text-files.html). Pure; the server
 // validates the rows again.
 import type { PartOfSpeech } from "@/shared/enums";
 import { VocabularyImportRowSchema, type VocabularyImportRow } from "@/shared/vocabulary/import-schema";
+import { canCloze, type NoteType } from "@/shared/vocabulary/note-type";
+import { ANKI_NOTE_TYPE } from "./export-decks";
 import { POS_LABEL } from "./part-of-speech";
 
 type ImportSkipReason =
@@ -12,7 +14,8 @@ type ImportSkipReason =
   | "import.term_too_long"
   | "import.translation_too_long"
   | "import.sentence_too_long"
-  | "import.invalid_deck";
+  | "import.invalid_deck"
+  | "import.cloze_needs_sentence";
 
 type ParsedImport = {
   rows: VocabularyImportRow[];
@@ -33,6 +36,9 @@ type Header = {
   html: boolean;
   /** 0-based columns that are not note fields. */
   deckColumn?: number;
+  noteTypeColumn?: number;
+  /** `#notetype:Name`, for every row of a file without a note type column. */
+  noteType?: string;
   otherColumns: Set<number>;
 };
 
@@ -55,7 +61,9 @@ function readHeader(text: string) {
     if (key === "separator") header.separator = SEPARATORS[value.trim().toLowerCase()] ?? value[0];
     else if (key === "html") header.html = value.trim().toLowerCase() === "true";
     else if (key === "deck column" && column >= 0) header.deckColumn = column;
-    else if (["tags column", "guid column", "notetype column"].includes(key) && column >= 0) {
+    else if (key === "notetype column" && column >= 0) header.noteTypeColumn = column;
+    else if (key === "notetype") header.noteType = value.trim();
+    else if (["tags column", "guid column"].includes(key) && column >= 0) {
       header.otherColumns.add(column);
     }
   }
@@ -165,6 +173,46 @@ function decodeBack(back: string): Pick<VocabularyImportRow, "translation" | "pa
   };
 }
 
+const NOTE_TYPE_BY_NAME = new Map(
+  Object.entries(ANKI_NOTE_TYPE).map(([type, name]) => [name.toLowerCase(), type as NoteType]),
+);
+
+/** Anki's reversed types: a word here has one card, so they are read as Basic. */
+const REVERSED = new Set(["basic (and reversed card)", "basic (optional reversed card)"]);
+
+function noteTypeOf(typeName: string | undefined): NoteType | undefined {
+  const name = typeName?.toLowerCase();
+  if (!name) return undefined;
+  return REVERSED.has(name) ? "basic" : NOTE_TYPE_BY_NAME.get(name);
+}
+
+/** Cloze deletions `{{c1::word}}` and `{{c1::word::hint}}` as their word. */
+const CLOZE = /\{\{c\d+::(.*?)(?:::[^}]*)?\}\}/g;
+
+/** `<b>term</b>: meaning`, as export-decks.ts writes a cloze's extra field. */
+const READINGPRO_EXTRA = /^<b>([^<]*)<\/b>: (.*)$/;
+
+type NoteFields = Pick<VocabularyImportRow, "term" | "translation" | "partofSpeech" | "contextSentence">;
+
+/** The word in the fields of a note of `noteType`; Basic when the type is unknown. */
+function readNote(fields: string[], noteType: NoteType | undefined, html: boolean): Partial<NoteFields> {
+  const [first = "", second = ""] = fields;
+  const text = (value: string) => (html ? stripHtml(value) : value);
+  const back = (value: string) => (html ? decodeBack(value) : { translation: value, partofSpeech: "OTHER" as const });
+
+  if (noteType === "cloze") {
+    const extra = html ? READINGPRO_EXTRA.exec(second) : null;
+    const words = [...first.matchAll(CLOZE)].map((match) => text(match[1]));
+    return {
+      term: extra ? decodeEntities(extra[1]).trim() : (words[0] ?? ""),
+      ...(extra ? back(extra[2]) : { translation: text(second), partofSpeech: "OTHER" as const }),
+      contextSentence: text(first.replace(CLOZE, "$1")),
+    };
+  }
+  if (noteType === "basic_typing") return { term: text(second), ...back(first) };
+  return { term: text(first), ...back(second) };
+}
+
 function skipReason(path: PropertyKey | undefined, tooBig: boolean): ImportSkipReason {
   if (path === "term") return tooBig ? "import.term_too_long" : "import.missing_term";
   if (path === "translation") return tooBig ? "import.translation_too_long" : "import.missing_translation";
@@ -179,16 +227,22 @@ export function parseAnkiText(input: string): ParsedImport {
   const result: ParsedImport = { rows: [], skipped: [] };
 
   for (const record of readRecords(text, offset, line, separator)) {
-    const [front = "", back = ""] = record.fields.filter(
-      (_, column) => column !== header.deckColumn && !header.otherColumns.has(column),
+    const fields = record.fields.filter(
+      (_, column) =>
+        column !== header.deckColumn && column !== header.noteTypeColumn && !header.otherColumns.has(column),
     );
     const deckPath = header.deckColumn === undefined ? "" : (record.fields[header.deckColumn] ?? "").trim();
+    const typeName =
+      header.noteTypeColumn === undefined ? header.noteType : record.fields[header.noteTypeColumn]?.trim();
+    const noteType = noteTypeOf(typeName);
     const parsed = VocabularyImportRowSchema.safeParse({
-      term: header.html ? stripHtml(front) : front,
-      ...(header.html ? decodeBack(back) : { translation: back, partofSpeech: "OTHER" }),
+      ...readNote(fields, noteType, header.html),
       ...(deckPath && { deckName: deckPath }),
+      ...(noteType && { noteType }),
     });
-    if (parsed.success) {
+    if (parsed.success && noteType === "cloze" && !canCloze(parsed.data.term, parsed.data.contextSentence)) {
+      result.skipped.push({ line: record.line, reason: "import.cloze_needs_sentence" });
+    } else if (parsed.success) {
       result.rows.push(parsed.data);
     } else {
       const issue = parsed.error.issues[0];

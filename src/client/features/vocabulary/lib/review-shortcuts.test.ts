@@ -19,8 +19,4 @@ describe("shortcutFor", () => {
     expect(shortcutFor("3", false, false)).toBeNull();
     expect(shortcutFor("5", true, false)).toBeNull();
   });
-
-  it("speaks with R", () => {
-    expect(shortcutFor("R", false, false)).toEqual({ type: "speak" });
-  });
 });

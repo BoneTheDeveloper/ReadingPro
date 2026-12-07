@@ -3,11 +3,13 @@ import { AppError } from "@/server/lib/errors";
 import { lockUser } from "@/server/modules/user-settings";
 import type { VocabularyStatus } from "@/shared/enums";
 import type { VocabularySet, VocabularySetUpdateInput } from "@/shared/vocabulary/set-schema";
+import { canCloze } from "@/shared/vocabulary/note-type";
 import { toStatusCounts } from "../status-counts";
 import { DEFAULT_SET_NAME, ensureDefaultSetForUser } from "../default-vocabulary-set";
 import { startOfDayInTimeZone } from "../fsrs-scheduler";
 import { loadStudyDay } from "../review/study-day";
 import { bucketOf } from "../review/study-queue";
+import { withCards } from "../items/vocabulary-item-service";
 import {
   countOwnedItems,
   createSet,
@@ -19,13 +21,14 @@ import {
   moveItemBetweenSets,
   moveItemsToSet,
   promoteOldestSet,
-  renameSet,
+  setItemsNoteType,
+  updateSet,
   upsertDefaultSet,
   type SetRow,
 } from "./vocabulary-set-repository";
 
 /**
- * The user's sets, each with its words (and their schedule), status counts,
+ * The user's sets, each with its words (and their cards), card status counts,
  * what waits today and the last study date.
  */
 async function loadSets(userId: string): Promise<VocabularySet[]> {
@@ -33,7 +36,7 @@ async function loadSets(userId: string): Promise<VocabularySet[]> {
   if (sets.length === 0) return [];
 
   const [rows, day] = await Promise.all([
-    listItemsInSets(userId, sets.map((s) => s.id)),
+    listItemsInSets(userId, sets.map((s) => s.id)).then((items) => withCards(userId, items)),
     loadStudyDay(userId),
   ]);
   const midnight = startOfDayInTimeZone(day.now, day.user.timezone);
@@ -45,12 +48,12 @@ async function loadSets(userId: string): Promise<VocabularySet[]> {
     const byStatus = new Map<VocabularyStatus, number>();
     const waiting = { new: 0, learning: 0, due: 0 };
     let lastStudiedAt: Date | null = null;
-    for (const item of items) {
-      byStatus.set(item.status, (byStatus.get(item.status) ?? 0) + 1);
-      const bucket = bucketOf(item, day.now, day.nextMidnight);
+    for (const card of items.flatMap((item) => item.cards)) {
+      byStatus.set(card.status, (byStatus.get(card.status) ?? 0) + 1);
+      const bucket = bucketOf(card, day.now, day.nextMidnight);
       if (bucket) waiting[bucket]++;
-      if (item.lastReviewAt && (!lastStudiedAt || item.lastReviewAt > lastStudiedAt)) {
-        lastStudiedAt = item.lastReviewAt;
+      if (card.lastReviewAt && (!lastStudiedAt || card.lastReviewAt > lastStudiedAt)) {
+        lastStudiedAt = card.lastReviewAt;
       }
     }
 
@@ -111,12 +114,12 @@ export async function getVocabularySetForUser(userId: string, id: string): Promi
 /** Creates a set and moves the given words into it, out of the sets they were in. */
 export async function createVocabularySetForUser(
   userId: string,
-  input: { name: string; itemIds: string[] },
+  input: { name: string; itemIds: string[]; defaultNoteType?: VocabularySet["defaultNoteType"] },
 ): Promise<VocabularySet> {
   const itemIds = await requireItemsForUser(userId, input.itemIds);
   try {
     const set = await withTransaction(async (tx) => {
-      const created = await createSet(userId, input.name, tx);
+      const created = await createSet(userId, input.name, input.defaultNoteType, tx);
       await moveItemsToSet(userId, itemIds, created.id, tx);
       return created;
     });
@@ -127,18 +130,35 @@ export async function createVocabularySetForUser(
   }
 }
 
+/**
+ * Renames the set or changes its default note type. With `applyToWords`, its
+ * words take the new type too, except a word whose sentence cannot make a cloze.
+ */
 export async function updateVocabularySetForUser(
   userId: string,
   id: string,
-  input: VocabularySetUpdateInput,
-): Promise<VocabularySet> {
+  { applyToWords, ...fields }: VocabularySetUpdateInput,
+): Promise<{ set: VocabularySet; wordsKept: number }> {
+  let wordsKept = 0;
   try {
-    if (!(await renameSet(userId, id, input.name))) throw setNotFound(id);
+    await withTransaction(async (tx) => {
+      const set = await updateSet(userId, id, fields, tx);
+      if (!set) throw setNotFound(id);
+      if (!applyToWords || !fields.defaultNoteType) return;
+
+      const items = await listItemsInSets(userId, [id], tx);
+      const fits = items.filter(
+        (item) => set.defaultNoteType !== "cloze" || canCloze(item.term, item.contextSentence),
+      );
+      wordsKept = items.length - fits.length;
+      const ids = fits.map((item) => item.id);
+      await setItemsNoteType(userId, ids, set.defaultNoteType, tx);
+    });
   } catch (error) {
-    if (isUniqueViolation(error)) throw nameTaken(input.name);
+    if (isUniqueViolation(error)) throw nameTaken(fields.name ?? "");
     throw error;
   }
-  return getVocabularySetForUser(userId, id);
+  return { set: await getVocabularySetForUser(userId, id), wordsKept };
 }
 
 /**

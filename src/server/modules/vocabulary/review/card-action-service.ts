@@ -1,4 +1,4 @@
-/* What the user does to one card besides rating it. */
+/* What the user does to one card besides rating it, and deleting a word. */
 import { withTransaction, type Queryable } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
 import type { UndoAction } from "@/shared/vocabulary/review-schema";
@@ -12,49 +12,38 @@ import type {
 } from "@/shared/vocabulary/card-action-schema";
 import { nextMidnightInTimeZone, previewNextDue } from "../fsrs-scheduler";
 import {
-  deleteVocabularyItem,
-  findItemForUser,
+  findCardForUser,
   updateCardFlags,
-  type VocabularyItemRow,
-} from "../items/vocabulary-item-repository";
+  updateCardSchedule,
+  type CardRow,
+} from "../cards/vocabulary-card-repository";
+import { deleteVocabularyItem, findItemForUser } from "../items/vocabulary-item-repository";
+import { requireItemForUser } from "../items/vocabulary-item-service";
 import { resetToNew, setDueDate } from "./card-schedule-edits";
-import { updateCardSchedule } from "./review-repository";
-import { applyRating, requireLockedCard, requireOpenSession } from "./review-service";
-import { insertUndoSnapshot, stampUndo } from "./review-undo-repository";
+import { applyRating, cardNotFound, requireLockedCard, requireOpenSession } from "./review-service";
+import { insertDeleteSnapshot, insertUndoSnapshot, stampUndo } from "./review-undo-repository";
 import { loadStudyUser } from "./study-day";
-
-function wordNotFound(id: string) {
-  return new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
-}
-
-async function requireItem(userId: string, id: string): Promise<VocabularyItemRow> {
-  const item = await findItemForUser(userId, id);
-  if (!item) throw wordNotFound(id);
-  return item;
-}
 
 /**
  * Runs `change` on the locked card. With a session, keeps what the card was
- * before so the action can be undone.
+ * before so the action can be undone. Answers with the card's word.
  */
 async function act(
   userId: string,
-  id: string,
-  action: UndoAction,
+  cardId: string,
+  action: Exclude<UndoAction, "delete">,
   sessionId: string | undefined,
-  change: (card: VocabularyItemRow, tx: Queryable) => Promise<void>,
+  change: (card: CardRow, tx: Queryable) => Promise<void>,
 ): Promise<CardActionResponse> {
-  const undoId = await withTransaction(async (tx) => {
+  const { undoId, itemId } = await withTransaction(async (tx) => {
     if (sessionId) await requireOpenSession(userId, sessionId, tx);
-    const card = await requireLockedCard(userId, id, tx);
-    const undo = sessionId
-      ? await insertUndoSnapshot({ sessionId, userId, vocabularyItemId: id, action }, tx)
-      : null;
+    const card = await requireLockedCard(userId, cardId, tx);
+    const undo = sessionId ? await insertUndoSnapshot({ sessionId, userId, cardId, action }, tx) : null;
     await change(card, tx);
     if (undo) await stampUndo(undo, tx);
-    return undo;
+    return { undoId: undo, itemId: card.itemId };
   });
-  return { item: await requireItem(userId, id), undoId };
+  return { item: await requireItemForUser(userId, itemId), undoId };
 }
 
 export async function setCardDueForUser(
@@ -98,17 +87,22 @@ export async function buryCardForUser(userId: string, id: string, sessionId?: st
   });
 }
 
-/** Removes the word for good, or until the session's undo brings it back. */
-export async function deleteCardForUser(
+/**
+ * Removes the word and all its cards for good, or until the session's undo
+ * brings them back; undoing shows `cardId` again.
+ */
+export async function deleteWordForUser(
   userId: string,
   id: string,
-  sessionId?: string,
+  { sessionId, cardId }: { sessionId?: string; cardId?: string },
 ): Promise<string | null> {
   return withTransaction(async (tx) => {
     if (sessionId) await requireOpenSession(userId, sessionId, tx);
-    await requireLockedCard(userId, id, tx);
+    if (!(await findItemForUser(userId, id, tx))) {
+      throw new AppError("vocabulary.not_found", "VocabularyItem not found", { id });
+    }
     const undo = sessionId
-      ? await insertUndoSnapshot({ sessionId, userId, vocabularyItemId: id, action: "delete" }, tx)
+      ? await insertDeleteSnapshot({ sessionId, userId, itemId: id, cardId }, tx)
       : null;
     await deleteVocabularyItem(userId, id, tx);
     return undo;
@@ -121,11 +115,14 @@ export async function gradeCardForUser(
   id: string,
   input: CardGradeInput,
 ): Promise<CardActionResponse> {
-  await applyRating(userId, null, { ...input, vocabularyItemId: id });
-  return { item: await requireItem(userId, id), undoId: null };
+  await applyRating(userId, null, { ...input, cardId: id });
+  const card = await findCardForUser(userId, id);
+  if (!card) throw cardNotFound(id);
+  return { item: await requireItemForUser(userId, card.itemId), undoId: null };
 }
 
 export async function previewCardForUser(userId: string, id: string): Promise<CardPreviewResponse> {
-  const [{ scheduler }, item] = await Promise.all([loadStudyUser(userId), requireItem(userId, id)]);
-  return { nextDue: previewNextDue(scheduler, item, new Date()) };
+  const [{ scheduler }, card] = await Promise.all([loadStudyUser(userId), findCardForUser(userId, id)]);
+  if (!card) throw cardNotFound(id);
+  return { nextDue: previewNextDue(scheduler, card, new Date()) };
 }

@@ -1,6 +1,6 @@
-/* The word browser's sidebar filters, search and sorting. "Today" is the
-   browser's local day. */
-import type { VocabularyItem } from "@/shared/vocabulary/schema";
+/* The word browser's rows, sidebar filters, search and sorting. "Today" is the
+   browser's local day. A word has one card, so a row is a word. */
+import type { VocabularyCard, VocabularyItem } from "@/shared/vocabulary/schema";
 import type { VocabularyStatus } from "@/shared/enums";
 
 type TodayFilter = "due" | "overdue" | "added" | "studied";
@@ -15,41 +15,57 @@ export type SortKey = "saved" | "term" | "translation" | "due";
 
 export type BrowseSort = { key: SortKey; dir: 1 | -1 };
 
+/** One word with its card. */
+export type BrowseRow = { key: string; item: VocabularyItem; cards: VocabularyCard[] };
+
+export const toRows = (items: VocabularyItem[]): BrowseRow[] =>
+  items.map((item) => ({ key: item.id, item, cards: item.cards }));
+
 const startOfDay = (date: Date, offset = 0) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
 
-export function matchesFilter(item: VocabularyItem, filter: BrowseFilter, now: Date): boolean {
-  if (!filter) return true;
-  if (filter.key === "status") return item.status === filter.id;
-  if (filter.key === "deck") return item.vocabularySetId === filter.id;
-  const today = startOfDay(now);
-  if (filter.id === "added") return item.createdAt >= today;
-  if (filter.id === "studied") return !!item.lastReviewAt && item.lastReviewAt >= today;
-  if (item.status === "NEW") return false;
-  return filter.id === "overdue" ? item.dueAt < today : item.dueAt < startOfDay(now, 1);
+/** The soonest due date of the row's studied cards; null when all are new. */
+export function rowDue(row: BrowseRow): Date | null {
+  const dates = row.cards.filter((card) => card.status !== "NEW").map((card) => card.dueAt.getTime());
+  return dates.length > 0 ? new Date(Math.min(...dates)) : null;
 }
 
-export function browseItems(
-  items: VocabularyItem[],
+function cardMatches(card: VocabularyCard, filter: NonNullable<BrowseFilter>, now: Date): boolean {
+  if (filter.key === "status") return card.status === filter.id;
+  const today = startOfDay(now);
+  if (filter.id === "studied") return !!card.lastReviewAt && card.lastReviewAt >= today;
+  if (card.status === "NEW") return false;
+  return filter.id === "overdue" ? card.dueAt < today : card.dueAt < startOfDay(now, 1);
+}
+
+/** A word row matches when any of its cards does. */
+export function matchesFilter(row: BrowseRow, filter: BrowseFilter, now: Date): boolean {
+  if (!filter) return true;
+  if (filter.key === "deck") return row.item.vocabularySetId === filter.id;
+  if (filter.key === "today" && filter.id === "added") return row.item.createdAt >= startOfDay(now);
+  return row.cards.some((card) => cardMatches(card, filter, now));
+}
+
+export function browseRows(
+  rows: BrowseRow[],
   { filter, search, sort }: { filter: BrowseFilter; search: string; sort: BrowseSort },
   now: Date,
-): VocabularyItem[] {
+): BrowseRow[] {
   // Saved terms and translations are lower case with single spaces.
   const needle = search.trim().replace(/\s+/g, " ").toLowerCase();
   // A new card has no due date yet, so it sorts after every dated one.
-  const due = (item: VocabularyItem) =>
-    item.status === "NEW" ? Number.MAX_SAFE_INTEGER : item.dueAt.getTime();
-  const compare: Record<SortKey, (a: VocabularyItem, b: VocabularyItem) => number> = {
-    saved: (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-    term: (a, b) => a.term.localeCompare(b.term, "vi"),
-    translation: (a, b) => a.translation.localeCompare(b.translation, "vi"),
+  const due = (row: BrowseRow) => rowDue(row)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  const compare: Record<SortKey, (a: BrowseRow, b: BrowseRow) => number> = {
+    saved: (a, b) => a.item.createdAt.getTime() - b.item.createdAt.getTime(),
+    term: (a, b) => a.item.term.localeCompare(b.item.term, "vi"),
+    translation: (a, b) => a.item.translation.localeCompare(b.item.translation, "vi"),
     due: (a, b) => due(a) - due(b),
   };
-  return items
+  return rows
     .filter(
-      (item) =>
-        matchesFilter(item, filter, now) &&
-        (!needle || item.term.includes(needle) || item.translation.includes(needle)),
+      (row) =>
+        matchesFilter(row, filter, now) &&
+        (!needle || row.item.term.includes(needle) || row.item.translation.includes(needle)),
     )
     .sort((a, b) => compare[sort.key](a, b) * sort.dir);
 }

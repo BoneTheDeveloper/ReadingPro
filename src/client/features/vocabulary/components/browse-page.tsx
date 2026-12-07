@@ -7,20 +7,23 @@ import { ChevronLeft, Search } from "lucide-react";
 import { Input } from "@/client/components/ui/input";
 import { cn } from "@/client/lib/utils";
 import { VocabularyStatus } from "@/shared/enums";
-import type { VocabularyItem } from "@/shared/vocabulary/schema";
 import { vocabularyQueries, vocabularySetQueries } from "../api/queries";
 import {
-  browseItems,
+  browseRows,
   matchesFilter,
+  rowDue,
+  toRows,
   type BrowseFilter,
+  type BrowseRow,
   type BrowseSort,
   type SortKey,
 } from "../lib/browse-filters";
 import { formatDate } from "../lib/format-date";
+import { NOTE_TYPE_LABEL } from "../lib/note-type-labels";
 import { STATUS_LABEL, STATUS_STYLE } from "../lib/status-display";
 import { BrowseDetail } from "./browse-detail";
 
-const GRID = "grid grid-cols-[minmax(110px,1fr)_minmax(110px,1.4fr)_100px] items-center gap-3 px-4";
+const GRID = "grid grid-cols-[minmax(100px,1fr)_minmax(100px,1.3fr)_minmax(90px,0.9fr)_96px] items-center gap-3 px-4";
 
 const COLUMNS: Array<[SortKey, string]> = [
   ["term", "Từ"],
@@ -37,11 +40,12 @@ export function BrowsePageClient() {
   const [filter, setFilter] = useState<BrowseFilter>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<BrowseSort>({ key: "saved", dir: -1 });
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selected, setSelected] = useState<string>();
 
   const now = new Date();
-  const rows = browseItems(items, { filter, search, sort }, now);
-  const selected = items.find((item) => item.id === selectedId);
+  const all = toRows(items);
+  const rows = browseRows(all, { filter, search, sort }, now);
+  const selectedItem = items.find((item) => item.id === selected);
 
   const sections: Array<{ title: string; entries: SideEntry[] }> = [
     {
@@ -79,7 +83,12 @@ export function BrowsePageClient() {
 
       <div className="flex flex-wrap items-stretch xl:min-h-0 xl:flex-1 xl:flex-nowrap">
         <nav aria-label="Bộ lọc" className="min-w-0 flex-[1_1_230px] overflow-auto border-r border-border bg-panel py-2 xl:max-w-[260px]">
-          <SideButton label="Tất cả từ" count={items.length} on={!filter} onClick={() => setFilter(null)} />
+          <SideButton
+            label="Tất cả từ"
+            count={all.length}
+            on={!filter}
+            onClick={() => setFilter(null)}
+          />
           {sections.map((section) => (
             <div key={section.title}>
               <h2 className="mb-1 mt-3.5 px-3 text-xs font-bold text-muted-foreground">{section.title}</h2>
@@ -90,7 +99,7 @@ export function BrowsePageClient() {
                     key={entry.filter.id}
                     label={entry.label}
                     dot={entry.dot ?? "transparent"}
-                    count={items.filter((item) => matchesFilter(item, entry.filter, now)).length}
+                    count={all.filter((row) => matchesFilter(row, entry.filter, now)).length}
                     on={on}
                     onClick={() => setFilter(on ? null : entry.filter)}
                   />
@@ -101,7 +110,7 @@ export function BrowsePageClient() {
         </nav>
 
         <section aria-label="Danh sách từ" className="min-w-0 flex-[999_1_460px] overflow-auto bg-surface">
-          <div className="min-w-[400px]">
+          <div className="min-w-[480px]">
             <div className="sticky top-0 z-10 h-15 border-b border-border bg-surface px-4 py-2.5">
               <label className="relative block">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
@@ -127,18 +136,32 @@ export function BrowsePageClient() {
                   {label}
                   <span className="text-primary">{sort.key === key ? (sort.dir === 1 ? "↑" : "↓") : ""}</span>
                 </button>
+              )).toSpliced(2, 0, (
+                <span key="kind" className="text-xs font-bold text-muted-foreground">
+                  Kiểu thẻ
+                </span>
               ))}
             </div>
-            {rows.map((item) => (
-              <Row key={item.id} item={item} now={now} on={item.id === selectedId} onSelect={() => setSelectedId(item.id)} />
+            {rows.map((row) => (
+              <Row
+                key={row.key}
+                row={row}
+                now={now}
+                on={row.item.id === selected}
+                onSelect={() => setSelected(row.item.id)}
+              />
             ))}
-            {rows.length === 0 && <p className="px-4 py-12 text-center text-sm text-ink-3">Không có từ nào khớp.</p>}
+            {rows.length === 0 && (
+              <p className="px-4 py-12 text-center text-sm text-ink-3">
+                Không có từ nào khớp.
+              </p>
+            )}
           </div>
         </section>
 
         <aside aria-label="Chi tiết từ" className="flex min-w-0 flex-[1_1_320px] flex-col overflow-auto border-l border-border bg-surface xl:max-w-[360px]">
-          {selected ? (
-            <BrowseDetail key={selected.id} item={selected} />
+          {selectedItem ? (
+            <BrowseDetail key={selectedItem.id} item={selectedItem} />
           ) : (
             <p className="px-5 py-12 text-center text-sm text-ink-3">Chọn một từ để xem và sửa.</p>
           )}
@@ -175,11 +198,23 @@ function SideButton({
   );
 }
 
-function Row({ item, now, on, onSelect }: { item: VocabularyItem; now: Date; on: boolean; onSelect: () => void }) {
+function Row({
+  row,
+  now,
+  on,
+  onSelect,
+}: {
+  row: BrowseRow;
+  now: Date;
+  on: boolean;
+  onSelect: () => void;
+}) {
+  const { item } = row;
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const isNew = item.status === "NEW";
-  const overdue = !isNew && item.dueAt < today;
-  const dueToday = !isNew && !overdue && item.dueAt.toDateString() === now.toDateString();
+  const due = rowDue(row);
+  const overdue = !!due && due < today;
+  const dueToday = !!due && !overdue && due.toDateString() === now.toDateString();
+  const suspended = row.cards.every((card) => card.suspended);
 
   return (
     <button
@@ -190,13 +225,16 @@ function Row({ item, now, on, onSelect }: { item: VocabularyItem; now: Date; on:
         GRID,
         "w-full cursor-pointer border-b border-border py-2 text-left text-sm hover:bg-muted",
         on && "bg-primary/10",
-        item.suspended && "italic text-amber-text",
+        suspended && "italic text-amber-text",
       )}
     >
       <span className="truncate font-bold">{item.term}</span>
       <span className="truncate">{item.translation}</span>
+      <span className="truncate text-xs text-muted-foreground">
+        {NOTE_TYPE_LABEL[item.noteType]}
+      </span>
       <span className={cn("tabular-nums", overdue && "font-semibold text-danger", dueToday && "font-semibold text-success")}>
-        {isNew ? "—" : dueToday ? "Hôm nay" : formatDate(item.dueAt)}
+        {!due ? "—" : dueToday ? "Hôm nay" : formatDate(due)}
       </span>
     </button>
   );

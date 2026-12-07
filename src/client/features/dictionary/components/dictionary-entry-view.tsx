@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PronunciationButtons } from "@/client/features/pronunciation";
 import { cn } from "@/client/lib/utils";
 import type { DictionarySense, MatchedDictionaryEntry } from "@/shared/dictionary/schema";
 import { findContextIdiom } from "../lib/context-match";
@@ -53,7 +54,7 @@ export function DictionaryEntryView({
         <h3 className="font-serif text-[26px] font-semibold leading-tight text-foreground">
           {entry.displayHeadword}
         </h3>
-        {entry.phonetic && <p className="mt-0.5 text-[14px] text-muted-foreground">/{entry.phonetic}/</p>}
+        <PronunciationButtons term={entry.headword} fallbackIpa={entry.phonetic} className="mt-1.5" />
       </header>
 
       {contextIdiom && block(contextIdiom, -1, "Theo câu")}

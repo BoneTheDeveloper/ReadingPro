@@ -106,7 +106,7 @@ describe("deck generator service", () => {
     const [newOne, , due] = [await save(userId, "n1", inSource), await save(userId, "n2", inSource), await save(userId, "d1", inSource)];
     await save(userId, "elsewhere");
     await pool.query(
-      `UPDATE "VocabularyItem" SET "status" = 'REVIEW', "dueAt" = now() - interval '1 day' WHERE "id" = $1`,
+      `UPDATE "VocabularyCard" SET "status" = 'REVIEW', "dueAt" = now() - interval '1 day' WHERE "itemId" = $1`,
       [due.id],
     );
     answers([{ name: "G", refs: [1, 2] }]);

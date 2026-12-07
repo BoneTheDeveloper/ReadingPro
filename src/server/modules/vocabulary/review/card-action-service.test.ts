@@ -7,7 +7,7 @@ import { getVocabularyStatsForUser } from "../items/vocabulary-stats-service";
 import { updateStudySettingsForUser, getStudySettingsForUser } from "../settings/study-settings-service";
 import {
   buryCardForUser,
-  deleteCardForUser,
+  deleteWordForUser,
   gradeCardForUser,
   resetCardForUser,
   setCardDueForUser,
@@ -40,7 +40,10 @@ async function newWord(userId: string, term = "word") {
   });
 }
 
-const row = async (id: string) =>
+const row = async (cardId: string) =>
+  (await pool.query(`SELECT * FROM "VocabularyCard" WHERE "id" = $1`, [cardId])).rows[0];
+
+const itemRow = async (id: string) =>
   (await pool.query(`SELECT * FROM "VocabularyItem" WHERE "id" = $1`, [id])).rows[0];
 
 const logs = async (userId: string) =>
@@ -53,66 +56,78 @@ async function setup() {
   const userId = await newUser();
   const word = await newWord(userId);
   const session = await startReviewSessionForUser(userId);
-  return { userId, word, sessionId: session.id };
+  return { userId, word, card: word.cards[0].id, sessionId: session.id };
 }
 
-const rating = (vocabularyItemId: string) => ({
-  vocabularyItemId,
+const rating = (cardId: string) => ({
+  cardId,
   rating: "GOOD" as const,
   clientReviewId: randomUUID(),
 });
 
 describe("card actions", () => {
   it("takes every action out of the queue and back, newest first", async () => {
-    const { userId, word, sessionId } = await setup();
-    const original = await row(word.id);
+    const { userId, word, card, sessionId } = await setup();
+    const original = await row(card);
 
-    const due = await setCardDueForUser(userId, word.id, { days: 3, sessionId });
-    expect(due.item).toMatchObject({ status: "REVIEW" });
-    const reset = await resetCardForUser(userId, word.id, { restorePosition: false, resetCounts: true, sessionId });
-    expect(reset.item).toMatchObject({ status: "NEW", reps: 0 });
-    const suspended = await suspendCardForUser(userId, word.id, { suspended: true, sessionId });
+    const due = await setCardDueForUser(userId, card, { days: 3, sessionId });
+    expect(due.item).toMatchObject({ id: word.id, cards: [{ status: "REVIEW" }] });
+    const reset = await resetCardForUser(userId, card, { restorePosition: false, resetCounts: true, sessionId });
+    expect(reset.item.cards[0]).toMatchObject({ status: "NEW", reps: 0 });
+    const suspended = await suspendCardForUser(userId, card, { suspended: true, sessionId });
     expect(await queue(userId)).toEqual([]);
-    const buried = await buryCardForUser(userId, word.id, sessionId);
-    expect(buried.item.buriedUntil!.getTime()).toBeGreaterThan(Date.now());
+    const buried = await buryCardForUser(userId, card, sessionId);
+    expect(buried.item.cards[0].buriedUntil!.getTime()).toBeGreaterThan(Date.now());
 
     for (const undoId of [buried.undoId, suspended.undoId, reset.undoId, due.undoId]) {
       await undoForUser(userId, sessionId, undoId!);
     }
-    expect(await row(word.id)).toEqual(original);
-    expect(await queue(userId)).toEqual([word.id]);
+    expect(await row(card)).toEqual(original);
+    expect(await queue(userId)).toEqual([card]);
   });
 
   it("takes a rating back with its log and its count", async () => {
-    const { userId, word, sessionId } = await setup();
-    const original = await row(word.id);
-    const { undoId } = await rateCardForUser(userId, sessionId, rating(word.id));
+    const { userId, card, sessionId } = await setup();
+    const original = await row(card);
+    const { undoId } = await rateCardForUser(userId, sessionId, rating(card));
 
     const result = await undoForUser(userId, sessionId, undoId!);
 
-    expect(result).toMatchObject({ action: "rate", card: { id: word.id, status: "NEW" } });
-    expect(await row(word.id)).toEqual(original);
+    expect(result).toMatchObject({ action: "rate", card: { id: card, status: "NEW" } });
+    expect(await row(card)).toEqual(original);
     expect(await logs(userId)).toEqual([]);
     expect((await endReviewSessionForUser(userId, sessionId)).cardsReviewed).toBe(0);
   });
 
-  it("brings a deleted word back with its history", async () => {
-    const { userId, word, sessionId } = await setup();
-    await rateCardForUser(userId, sessionId, rating(word.id));
-    const before = { item: await row(word.id), logs: await logs(userId) };
-    const undoId = await deleteCardForUser(userId, word.id, sessionId);
+  it("brings a deleted word back with its card and history", async () => {
+    const userId = await newUser();
+    const { id: sessionId } = await startReviewSessionForUser(userId);
+    const word = await storeVocabularyItemForUser(userId, {
+      term: "two",
+      translation: "hai",
+      sourceLanguage: "en",
+      targetLanguage: "vi",
+      partofSpeech: "NOUN",
+      noteType: "basic_typing",
+    });
+    const [card] = word.cards.map((c) => c.id);
+    await rateCardForUser(userId, sessionId, rating(card));
+    const before = { item: await itemRow(word.id), card: await row(card), logs: await logs(userId) };
+    const undoId = await deleteWordForUser(userId, word.id, { sessionId, cardId: card });
     expect(await listVocabularyItemsForUser(userId)).toEqual([]);
 
-    await undoForUser(userId, sessionId, undoId!);
+    const result = await undoForUser(userId, sessionId, undoId!);
 
-    expect(await row(word.id)).toEqual(before.item);
+    expect(result).toMatchObject({ action: "delete", card: { id: card, template: "typing" } });
+    expect(await itemRow(word.id)).toEqual(before.item);
+    expect(await row(card)).toEqual(before.card);
     expect(await logs(userId)).toEqual(before.logs);
   });
 
   it("undoes only the newest action, once", async () => {
-    const { userId, word, sessionId } = await setup();
-    const first = await buryCardForUser(userId, word.id, sessionId);
-    const second = await suspendCardForUser(userId, word.id, { suspended: true, sessionId });
+    const { userId, card, sessionId } = await setup();
+    const first = await buryCardForUser(userId, card, sessionId);
+    const second = await suspendCardForUser(userId, card, { suspended: true, sessionId });
 
     await expect(undoForUser(userId, sessionId, first.undoId!)).rejects.toMatchObject({
       reason: "review.undo_stale",
@@ -125,19 +140,19 @@ describe("card actions", () => {
   });
 
   it("refuses to undo over a change made since", async () => {
-    const { userId, word, sessionId } = await setup();
-    const buried = await buryCardForUser(userId, word.id, sessionId);
-    await suspendCardForUser(userId, word.id, { suspended: true });
+    const { userId, card, sessionId } = await setup();
+    const buried = await buryCardForUser(userId, card, sessionId);
+    await suspendCardForUser(userId, card, { suspended: true });
 
     await expect(undoForUser(userId, sessionId, buried.undoId!)).rejects.toMatchObject({
       reason: "review.undo_conflict",
     });
-    expect((await row(word.id)).suspended).toBe(true);
+    expect((await row(card)).suspended).toBe(true);
   });
 
   it("forgets what a session left open for more than a day could undo", async () => {
     const { userId, word, sessionId } = await setup();
-    await deleteCardForUser(userId, word.id, sessionId);
+    await deleteWordForUser(userId, word.id, { sessionId });
     await pool.query(`UPDATE "ReviewUndo" SET "createdAt" = now() - interval '2 days' WHERE "userId" = $1`, [userId]);
 
     await startReviewSessionForUser(userId);
@@ -147,19 +162,20 @@ describe("card actions", () => {
   });
 
   it("hides another user's card and session", async () => {
-    const { userId, word, sessionId } = await setup();
+    const { userId, word, card, sessionId } = await setup();
     const otherId = await newUser();
     const theirSession = await startReviewSessionForUser(otherId);
     const notFound = { reason: "vocabulary.not_found" };
+    const cardNotFound = { reason: "vocabulary.card_not_found" };
 
-    await expect(suspendCardForUser(otherId, word.id, { suspended: true })).rejects.toMatchObject(notFound);
-    await expect(setCardDueForUser(otherId, word.id, { days: 1 })).rejects.toMatchObject(notFound);
-    await expect(deleteCardForUser(otherId, word.id)).rejects.toMatchObject(notFound);
-    await expect(deleteCardForUser(otherId, word.id, theirSession.id)).rejects.toMatchObject(notFound);
-    await expect(buryCardForUser(userId, word.id, theirSession.id)).rejects.toMatchObject({
+    await expect(suspendCardForUser(otherId, card, { suspended: true })).rejects.toMatchObject(cardNotFound);
+    await expect(setCardDueForUser(otherId, card, { days: 1 })).rejects.toMatchObject(cardNotFound);
+    await expect(deleteWordForUser(otherId, word.id, {})).rejects.toMatchObject(notFound);
+    await expect(deleteWordForUser(otherId, word.id, { sessionId: theirSession.id })).rejects.toMatchObject(notFound);
+    await expect(buryCardForUser(userId, card, theirSession.id)).rejects.toMatchObject({
       reason: "review.session_not_found",
     });
-    await expect(buryCardForUser(otherId, word.id, sessionId)).rejects.toMatchObject({
+    await expect(buryCardForUser(otherId, card, sessionId)).rejects.toMatchObject({
       reason: "review.session_not_found",
     });
   });
@@ -169,9 +185,9 @@ describe("card actions", () => {
     const word = await newWord(userId);
     const grade = { rating: "AGAIN" as const, clientReviewId: randomUUID() };
 
-    await gradeCardForUser(userId, word.id, grade);
-    await gradeCardForUser(userId, word.id, grade);
-    await suspendCardForUser(userId, (await newWord(userId, "other")).id, { suspended: true });
+    await gradeCardForUser(userId, word.cards[0].id, grade);
+    await gradeCardForUser(userId, word.cards[0].id, grade);
+    await suspendCardForUser(userId, (await newWord(userId, "other")).cards[0].id, { suspended: true });
 
     const stats = await getVocabularyStatsForUser(userId, { added: "m1", reviews: "y1" });
     expect(stats.today).toMatchObject({ reviewed: 1, correctRate: 0, added: 2 });
@@ -185,11 +201,11 @@ describe("card actions", () => {
     const userId = await newUser();
     expect(await getStudySettingsForUser(userId)).toMatchObject({ level: "normal", dailyNewLimit: 10 });
 
-    await updateStudySettingsForUser(userId, { level: "deep", autoSpeak: true });
+    await updateStudySettingsForUser(userId, { level: "deep", dailyNewLimit: 5 });
 
     expect(await getStudySettingsForUser(userId)).toMatchObject({
       level: "deep",
-      autoSpeak: true,
+      dailyNewLimit: 5,
       dailyReviewLimit: 200,
     });
     const { rows } = await pool.query(`SELECT "desiredRetention" FROM "User" WHERE "id" = $1`, [userId]);

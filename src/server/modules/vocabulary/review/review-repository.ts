@@ -1,49 +1,47 @@
 import { pool, type Queryable } from "@/server/lib/db";
 import type { ReviewRating, VocabularyStatus } from "@/shared/enums";
 import type { ReviewSession } from "@/shared/vocabulary/review-schema";
-import type { ScheduleState } from "../fsrs-scheduler";
-import { itemColumns, type VocabularyItemRow } from "../items/vocabulary-item-repository";
+import { cardColumns, type CardRow } from "../cards/vocabulary-card-repository";
+import type { VocabularyItemRow } from "../items/vocabulary-item-repository";
 
-/** A word with the passage it was saved from, as review shows it. */
-export type CardRow = VocabularyItemRow & { passage: { id: string; title: string } | null };
+/** A card with its word and the passage the word was saved from, as review shows it. */
+export type StudyCardRow = CardRow &
+  Pick<
+    VocabularyItemRow,
+    | "term"
+    | "translation"
+    | "partofSpeech"
+    | "noteType"
+    | "contextSentence"
+    | "contextTranslation"
+    | "contextGenerated"
+    | "vocabularySetId"
+  > & { passage: { id: string; title: string } | null };
 
-const CARD_SELECT = `SELECT ${itemColumns("i")},
+const CARD_SELECT = `SELECT ${cardColumns("c")}, i."term", i."translation", i."partofSpeech",
+    i."noteType", i."contextSentence", i."contextTranslation", i."contextGenerated",
+    i."vocabularySetId",
     CASE WHEN p."id" IS NULL THEN NULL
          ELSE json_build_object('id', p."id", 'title', p."title") END AS "passage"
-  FROM "VocabularyItem" i
+  FROM "VocabularyCard" c
+  JOIN "VocabularyItem" i ON i."id" = c."itemId"
   LEFT JOIN "Passage" p ON p."id" = i."passageId"`;
 
 const SESSION_COLUMNS = `"id", "vocabularySetId", "startedAt", "endedAt", "cardsReviewed"`;
 
-export async function findCardForUser(
+export async function findStudyCardForUser(
   userId: string,
   id: string,
   db: Queryable = pool,
-): Promise<CardRow | null> {
-  const { rows } = await db.query<CardRow>(
-    `${CARD_SELECT} WHERE i."id" = $1 AND i."userId" = $2`,
+): Promise<StudyCardRow | null> {
+  const { rows } = await db.query<StudyCardRow>(
+    `${CARD_SELECT} WHERE c."id" = $1 AND c."userId" = $2`,
     [id, userId],
   );
   return rows[0] ?? null;
 }
 
-/**
- * Reads the card and locks its row until `tx` ends, so two ratings of one card
- * cannot both read the same state. Null when the user owns no such word.
- */
-export async function lockCardForUser(
-  userId: string,
-  id: string,
-  tx: Queryable,
-): Promise<VocabularyItemRow | null> {
-  const { rows } = await tx.query<VocabularyItemRow>(
-    `SELECT ${itemColumns()} FROM "VocabularyItem" WHERE "id" = $1 AND "userId" = $2 FOR UPDATE`,
-    [id, userId],
-  );
-  return rows[0] ?? null;
-}
-
-const STUDYABLE = `NOT i."suspended" AND (i."buriedUntil" IS NULL OR i."buriedUntil" <= $2)`;
+const STUDYABLE = `NOT c."suspended" AND (c."buriedUntil" IS NULL OR c."buriedUntil" <= $2)`;
 
 /**
  * Studied cards waiting today, oldest due first: learning cards whose time has
@@ -55,20 +53,23 @@ export async function listDueCards(
   nextMidnight: Date,
   setId: string | null,
   db: Queryable = pool,
-): Promise<CardRow[]> {
-  const { rows } = await db.query<CardRow>(
+): Promise<StudyCardRow[]> {
+  const { rows } = await db.query<StudyCardRow>(
     `${CARD_SELECT}
-     WHERE i."userId" = $1 AND ${STUDYABLE}
-       AND ((i."status" IN ('LEARNING', 'RELEARNING') AND i."dueAt" <= $2)
-            OR (i."status" = 'REVIEW' AND i."dueAt" < $3))
+     WHERE c."userId" = $1 AND ${STUDYABLE}
+       AND ((c."status" IN ('LEARNING', 'RELEARNING') AND c."dueAt" <= $2)
+            OR (c."status" = 'REVIEW' AND c."dueAt" < $3))
        AND ($4::uuid IS NULL OR i."vocabularySetId" = $4)
-     ORDER BY i."dueAt" ASC`,
+     ORDER BY c."dueAt" ASC, c."ordinal"`,
     [userId, now, nextMidnight, setId],
   );
   return rows;
 }
 
-/** Never-studied cards, by place in the queue (save date unless reset) or at random. */
+/**
+ * Never-studied cards, by place in the queue (save date unless reset, a word's
+ * first card before its reverse) or at random.
+ */
 export async function listNewCards(
   userId: string,
   now: Date,
@@ -76,11 +77,12 @@ export async function listNewCards(
   order: "saved" | "random",
   limit: number,
   db: Queryable = pool,
-): Promise<CardRow[]> {
-  const orderBy = order === "random" ? "random()" : `COALESCE(i."requeuedAt", i."createdAt")`;
-  const { rows } = await db.query<CardRow>(
+): Promise<StudyCardRow[]> {
+  const orderBy =
+    order === "random" ? "random()" : `COALESCE(c."requeuedAt", c."createdAt"), c."ordinal"`;
+  const { rows } = await db.query<StudyCardRow>(
     `${CARD_SELECT}
-     WHERE i."userId" = $1 AND ${STUDYABLE} AND i."status" = 'NEW'
+     WHERE c."userId" = $1 AND ${STUDYABLE} AND c."status" = 'NEW'
        AND ($3::uuid IS NULL OR i."vocabularySetId" = $3)
      ORDER BY ${orderBy}
      LIMIT $4`,
@@ -175,9 +177,9 @@ export async function incrementCardsReviewed(id: string, db: Queryable = pool): 
 export async function findLogByClientReviewId(
   clientReviewId: string,
   db: Queryable = pool,
-): Promise<{ id: string; userId: string; vocabularyItemId: string } | null> {
-  const { rows } = await db.query<{ id: string; userId: string; vocabularyItemId: string }>(
-    `SELECT "id", "userId", "vocabularyItemId" FROM "ReviewLog" WHERE "clientReviewId" = $1`,
+): Promise<{ id: string; userId: string; cardId: string } | null> {
+  const { rows } = await db.query<{ id: string; userId: string; cardId: string }>(
+    `SELECT "id", "userId", "cardId" FROM "ReviewLog" WHERE "clientReviewId" = $1`,
     [clientReviewId],
   );
   return rows[0] ?? null;
@@ -187,7 +189,7 @@ export async function findLogByClientReviewId(
 export async function insertReviewLog(
   log: {
     userId: string;
-    vocabularyItemId: string;
+    cardId: string;
     sessionId: string | null;
     clientReviewId: string;
     rating: ReviewRating;
@@ -204,14 +206,14 @@ export async function insertReviewLog(
   db: Queryable = pool,
 ): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO "ReviewLog" ("userId", "vocabularyItemId", "sessionId", "clientReviewId",
+    `INSERT INTO "ReviewLog" ("userId", "cardId", "sessionId", "clientReviewId",
        "rating", "status", "dueAt", "stability", "difficulty", "learningSteps", "elapsedDays",
        "scheduledDays", "durationMs", "reviewedAt")
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      RETURNING "id"`,
     [
       log.userId,
-      log.vocabularyItemId,
+      log.cardId,
       log.sessionId,
       log.clientReviewId,
       log.rating,
@@ -227,30 +229,4 @@ export async function insertReviewLog(
     ],
   );
   return rows[0].id;
-}
-
-/** Writes the scheduler's new state for the card. */
-export async function updateCardSchedule(
-  id: string,
-  next: ScheduleState,
-  db: Queryable = pool,
-): Promise<void> {
-  await db.query(
-    `UPDATE "VocabularyItem"
-     SET "status" = $2, "dueAt" = $3, "stability" = $4, "difficulty" = $5, "scheduledDays" = $6,
-         "learningSteps" = $7, "reps" = $8, "lapses" = $9, "lastReviewAt" = $10, "updatedAt" = now()
-     WHERE "id" = $1`,
-    [
-      id,
-      next.status,
-      next.dueAt,
-      next.stability,
-      next.difficulty,
-      next.scheduledDays,
-      next.learningSteps,
-      next.reps,
-      next.lapses,
-      next.lastReviewAt,
-    ],
-  );
 }

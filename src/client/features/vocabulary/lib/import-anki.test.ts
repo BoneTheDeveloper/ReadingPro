@@ -17,6 +17,7 @@ describe("parseAnkiText", () => {
         partofSpeech: "VERB" as const,
         contextSentence: "The flight was delayed.",
         vocabularySetId: "unit",
+        noteType: "cloze" as const,
       },
       {
         term: "#harbour <x>",
@@ -24,8 +25,16 @@ describe("parseAnkiText", () => {
         partofSpeech: "NOUN" as const,
         contextSentence: 'He said: "The #harbour <x> is calm" & left.',
         vocabularySetId: "root",
+        noteType: "basic_typing" as const,
       },
-      { term: "calm", translation: "bình yên", partofSpeech: "OTHER" as const, contextSentence: null, vocabularySetId: "root" },
+      {
+        term: "sun",
+        translation: "mặt trời",
+        partofSpeech: "NOUN" as const,
+        contextSentence: null,
+        vocabularySetId: "root",
+        noteType: "basic" as const,
+      },
     ];
 
     const { rows, skipped } = parseAnkiText(buildAnkiText(items, DECKS));
@@ -38,6 +47,19 @@ describe("parseAnkiText", () => {
         deckName: flattenDeckPath(DECKS.get(vocabularySetId)!),
       })),
     );
+  });
+
+  it("reads Anki's reversed types as Basic: a word has one card", () => {
+    const text = [
+      "#separator:tab",
+      "#notetype column:1",
+      "Basic (and reversed card)\tcalm\tbình yên",
+      "Basic (optional reversed card)\tsun\tmặt trời\ty",
+    ].join("\n");
+    expect(parseAnkiText(text).rows.map((row) => [row.term, row.translation, row.noteType])).toEqual([
+      ["calm", "bình yên", "basic"],
+      ["sun", "mặt trời", "basic"],
+    ]);
   });
 
   it("reads an Anki export with guid, notetype, deck and tags columns", () => {
@@ -58,10 +80,29 @@ describe("parseAnkiText", () => {
     expect(parseAnkiText(text)).toEqual({
       skipped: [],
       rows: [
-        { term: "boarding pass", translation: "thẻ lên máy bay", partofSpeech: "OTHER", deckName: "Travel - Airport" },
-        { term: "gate", translation: 'cổng "ra" máy bay dòng hai & đậm', partofSpeech: "OTHER", deckName: "Travel - Airport" },
-        { term: "layover", translation: "quá cảnh xuống dòng", partofSpeech: "OTHER", deckName: "Default" },
+        { term: "boarding pass", translation: "thẻ lên máy bay", partofSpeech: "OTHER", deckName: "Travel - Airport", noteType: "basic" },
+        { term: "gate", translation: 'cổng "ra" máy bay dòng hai & đậm', partofSpeech: "OTHER", deckName: "Travel - Airport", noteType: "basic" },
+        { term: "layover", translation: "quá cảnh xuống dòng", partofSpeech: "OTHER", deckName: "Default", noteType: "basic" },
       ],
+    });
+  });
+
+  it("reads an Anki cloze note and skips one whose sentence lost the word", () => {
+    const text = [
+      "#separator:tab",
+      "#html:true",
+      "#notetype column:1",
+      "Cloze\tWe {{c1::left::verb}} early.\tđi",
+      "Cloze\tNo deletion here.\tx",
+      "Basic (type in the answer)\tmặt trời\tsun",
+    ].join("\n");
+
+    expect(parseAnkiText(text)).toEqual({
+      rows: [
+        { term: "left", translation: "đi", partofSpeech: "OTHER", contextSentence: "We left early.", noteType: "cloze" },
+        { term: "sun", translation: "mặt trời", partofSpeech: "OTHER", noteType: "basic_typing" },
+      ],
+      skipped: [{ line: 5, reason: "import.missing_term" }],
     });
   });
 

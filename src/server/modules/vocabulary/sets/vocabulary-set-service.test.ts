@@ -106,11 +106,11 @@ describe("vocabulary set service", () => {
     const set = await createVocabularySetForUser(userId, { name: "S", itemIds: [a, b, c, d, e] });
     await pool.query(`UPDATE "User" SET "dailyNewLimit" = 1 WHERE "id" = $1`, [userId]);
     await pool.query(
-      `UPDATE "VocabularyItem" SET "status" = 'REVIEW', "dueAt" = now() - interval '1 day' WHERE "id" = $1`,
+      `UPDATE "VocabularyCard" SET "status" = 'REVIEW', "dueAt" = now() - interval '1 day' WHERE "itemId" = $1`,
       [c],
     );
-    await pool.query(`UPDATE "VocabularyItem" SET "suspended" = true WHERE "id" = $1`, [d]);
-    await pool.query(`UPDATE "VocabularyItem" SET "buriedUntil" = now() + interval '1 hour' WHERE "id" = $1`, [e]);
+    await pool.query(`UPDATE "VocabularyCard" SET "suspended" = true WHERE "itemId" = $1`, [d]);
+    await pool.query(`UPDATE "VocabularyCard" SET "buriedUntil" = now() + interval '1 hour' WHERE "itemId" = $1`, [e]);
 
     const result = await getVocabularySetForUser(userId, set.id);
 
@@ -123,7 +123,7 @@ describe("vocabulary set service", () => {
     const [userId, otherId] = [await newUser(), await newUser()];
     const set = await createVocabularySetForUser(userId, { name: "Before", itemIds: [] });
 
-    expect(await updateVocabularySetForUser(userId, set.id, { name: "After" })).toMatchObject({ name: "After" });
+    expect((await updateVocabularySetForUser(userId, set.id, { name: "After" })).set).toMatchObject({ name: "After" });
     await expect(updateVocabularySetForUser(otherId, set.id, { name: "Stolen" })).rejects.toMatchObject({
       reason: "vocabulary_set.not_found",
     });
@@ -194,7 +194,7 @@ describe("vocabulary set service", () => {
     const userId = await newUser();
     const [a] = await saveWords(userId, ["a"]);
     await createVocabularySetForUser(userId, { name: "Empty", itemIds: [] });
-    await pool.query(`UPDATE "VocabularyItem" SET "lastReviewAt" = now() WHERE "id" = $1`, [a]);
+    await pool.query(`UPDATE "VocabularyCard" SET "lastReviewAt" = now() WHERE "itemId" = $1`, [a]);
 
     const sets = await listVocabularySetsForUser(userId);
 

@@ -60,8 +60,9 @@ test("Pro previews an AI deck, saves it and studies the new example", async ({ p
     page.getByTestId("deck-row").filter({ has: page.getByRole("link", { name, exact: true }) });
   await expect(row("Daily - Kitchen")).toContainText("3");
   await row("Daily - Travel").getByRole("link", { name: "Học" }).click();
-  await expect(page.getByTestId("cloze")).toHaveText("Here is the ____ we need.");
+  await expect(page.getByRole("heading", { level: 1, name: "gate" })).toBeVisible();
   await page.getByRole("button", { name: /Hiện đáp án/ }).click();
+  await expect(page.getByText("Here is the gate we need.")).toBeVisible();
   await expect(page.getByText("Đây là gate.")).toBeVisible();
   await expect(page.getByTitle("Câu ví dụ do AI viết")).toBeVisible();
 });

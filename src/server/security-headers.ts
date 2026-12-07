@@ -16,6 +16,8 @@ export function securityHeaders(isDev: boolean): Record<string, string> {
     styleSrc: "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
     imgSrc: "img-src 'self' blob: data: https://lh3.googleusercontent.com https://accounts.google.com https://vietqr.app",
     fontSrc: "font-src 'self' https://fonts.gstatic.com",
+    // Pronunciation recordings, served from Wikimedia Commons.
+    mediaSrc: "media-src 'self' https://upload.wikimedia.org",
     connectSrc: [
       "connect-src 'self'",
       isDev ? "http://localhost:*" : "",
