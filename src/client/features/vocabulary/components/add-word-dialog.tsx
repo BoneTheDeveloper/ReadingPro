@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
 import type { PartOfSpeech } from "@/shared/enums";
 import { VocabularyInputSchema } from "@/shared/vocabulary/schema";
 import { useCreateVocabularyMutation } from "../api/mutations";
+import { vocabularySetQueries } from "../api/queries";
 import { useDeckSelection } from "../hooks/use-deck-selection";
 import { getDuplicates } from "../lib/duplicates";
 import { POS_OPTIONS } from "../lib/part-of-speech";
@@ -14,6 +16,9 @@ import { DeckPicker } from "./deck-picker";
 import { DuplicateWarning } from "./duplicate-warning";
 import { FIELD_LABEL, SELECT_CLASS } from "../lib/field-classes";
 import { Modal, ModalActions } from "./modal";
+import { NoteTypeFields } from "./note-type-fields";
+import { noteTypeFits } from "../lib/note-type-labels";
+import type { NoteType } from "@/shared/vocabulary/note-type";
 
 export function AddWordDialog({ onClose }: { onClose: () => void }) {
   const [term, setTerm] = useState("");
@@ -21,16 +26,23 @@ export function AddWordDialog({ onClose }: { onClose: () => void }) {
   const [partofSpeech, setPartOfSpeech] = useState<PartOfSpeech>("NOUN");
   const [sentence, setSentence] = useState("");
   const [setId, setSetId] = useDeckSelection();
+  // Null follows the deck's default note type, as the server does.
+  const [picked, setPicked] = useState<NoteType | null>(null);
+  const sets = useQuery(vocabularySetQueries.list()).data;
   const create = useCreateVocabularyMutation();
   const duplicates = getDuplicates(create.error);
 
+  const deckDefault: NoteType = sets?.find((set) => set.id === setId)?.defaultNoteType ?? "basic";
+  const choice: NoteType = picked ?? (noteTypeFits(deckDefault, term, sentence) ? deckDefault : "basic");
   const parsed = VocabularyInputSchema.safeParse({
     term,
     translation,
     partofSpeech,
     contextSentence: sentence.trim() || undefined,
     vocabularySetId: setId,
+    ...(picked && { noteType: picked }),
   });
+  const valid = parsed.success && noteTypeFits(choice, term, sentence);
 
   const saved = () => {
     if (parsed.success) toast.success(`Đã thêm “${parsed.data.term}”`);
@@ -46,7 +58,7 @@ export function AddWordDialog({ onClose }: { onClose: () => void }) {
         onChange={() => duplicates && create.reset()}
         onSubmit={(event) => {
           event.preventDefault();
-          if (parsed.success && !duplicates) create.mutate(parsed.data, { onSuccess: saved });
+          if (parsed.success && valid && !duplicates) create.mutate(parsed.data, { onSuccess: saved });
         }}
       >
         <div className="grid grid-cols-2 gap-3">
@@ -81,6 +93,7 @@ export function AddWordDialog({ onClose }: { onClose: () => void }) {
           Câu ví dụ (không bắt buộc)
           <Textarea rows={2} className="rounded-[6px]" value={sentence} maxLength={1000} onChange={(e) => setSentence(e.target.value)} />
         </label>
+        <NoteTypeFields value={choice} onChange={setPicked} term={term} sentence={sentence} />
 
         {duplicates && (
           <DuplicateWarning
@@ -97,7 +110,7 @@ export function AddWordDialog({ onClose }: { onClose: () => void }) {
         <ModalActions
           confirm="Thêm"
           onClose={onClose}
-          disabled={!parsed.success || !!duplicates}
+          disabled={!valid || !!duplicates}
           pending={create.isPending}
         />
       </form>

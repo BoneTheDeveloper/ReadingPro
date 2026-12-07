@@ -1,7 +1,7 @@
 import type { VocabularyStats, VocabularyStatsQuery } from "@/shared/vocabulary/stats-schema";
 import { loadStudyUser } from "../review/study-day";
 import { toStatusCounts } from "../status-counts";
-import { countVocabularyItemsByStatus } from "./vocabulary-item-repository";
+import { countCardsByStatus } from "../cards/vocabulary-card-repository";
 import { listAddedDays, listReviewDays } from "./vocabulary-stats-repository";
 import { toSeries } from "./vocabulary-stats-series";
 
@@ -15,7 +15,7 @@ export async function getVocabularyStatsForUser(
   const [reviewDays, addedDays, byStatus] = await Promise.all([
     listReviewDays(userId, timezone),
     listAddedDays(userId, timezone),
-    countVocabularyItemsByStatus(userId),
+    countCardsByStatus(userId),
   ]);
 
   // en-CA writes dates as YYYY-MM-DD.

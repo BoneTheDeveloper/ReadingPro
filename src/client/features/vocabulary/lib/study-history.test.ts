@@ -3,7 +3,7 @@ import type { ReviewCard } from "@/shared/vocabulary/review-schema";
 import { advance, countLeft, editCard, startStudy, takeBack } from "./study-history";
 
 const card = (id: string, fields: Partial<ReviewCard> = {}) =>
-  ({ id, term: id, status: "NEW", scheduledDays: 0, ...fields }) as ReviewCard;
+  ({ id, itemId: id, term: id, status: "NEW", scheduledDays: 0, ...fields }) as ReviewCard;
 
 const ids = (queue: ReviewCard[]) => queue.map((c) => c.id);
 

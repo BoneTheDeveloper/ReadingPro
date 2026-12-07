@@ -1,14 +1,16 @@
 import { pool, type Queryable } from "@/server/lib/db";
+import type { NoteType } from "@/shared/vocabulary/note-type";
 import { itemColumns, type VocabularyItemRow } from "../items/vocabulary-item-repository";
 
 export type SetRow = {
   id: string;
   name: string;
   isDefault: boolean;
+  defaultNoteType: NoteType;
   createdAt: Date;
 };
 
-const SET_COLUMNS = `"id", "name", "isDefault", "createdAt"`;
+const SET_COLUMNS = `"id", "name", "isDefault", "defaultNoteType", "createdAt"`;
 
 export async function findDefaultSetId(userId: string, db: Queryable = pool): Promise<string | null> {
   const { rows } = await db.query<{ id: string }>(
@@ -59,11 +61,13 @@ export async function listSetsForUser(userId: string, db: Queryable = pool): Pro
 export async function createSet(
   userId: string,
   name: string,
+  defaultNoteType: NoteType | undefined,
   db: Queryable = pool,
 ): Promise<SetRow> {
   const { rows } = await db.query<SetRow>(
-    `INSERT INTO "VocabularySet" ("userId", "name") VALUES ($1, $2) RETURNING ${SET_COLUMNS}`,
-    [userId, name],
+    `INSERT INTO "VocabularySet" ("userId", "name", "defaultNoteType")
+     VALUES ($1, $2, COALESCE($3, 'basic')) RETURNING ${SET_COLUMNS}`,
+    [userId, name, defaultNoteType ?? null],
   );
   return rows[0];
 }
@@ -88,17 +92,22 @@ export async function findOrCreateSet(
   return { id: rows[0].id, created: false };
 }
 
-/** Null when the user owns no set with this id. Throws a unique violation on a taken name. */
-export async function renameSet(
+/**
+ * `undefined` leaves a field unchanged. Null when the user owns no set with
+ * this id. Throws a unique violation on a taken name.
+ */
+export async function updateSet(
   userId: string,
   id: string,
-  name: string,
+  fields: { name?: string; defaultNoteType?: NoteType },
   db: Queryable = pool,
 ): Promise<SetRow | null> {
   const { rows } = await db.query<SetRow>(
-    `UPDATE "VocabularySet" SET "name" = $3 WHERE "id" = $1 AND "userId" = $2
+    `UPDATE "VocabularySet"
+     SET "name" = COALESCE($3, "name"), "defaultNoteType" = COALESCE($4, "defaultNoteType")
+     WHERE "id" = $1 AND "userId" = $2
      RETURNING ${SET_COLUMNS}`,
-    [id, userId, name],
+    [id, userId, fields.name ?? null, fields.defaultNoteType ?? null],
   );
   return rows[0] ?? null;
 }
@@ -204,7 +213,7 @@ export async function listItemsInSets(
   return rows;
 }
 
-/** Studied words of the set that are due at `now` and not suspended, oldest due first. */
+/** Words of the set with a studied card due at `now` and not suspended, soonest due first. */
 export async function listDueItemIdsInSet(
   userId: string,
   setId: string,
@@ -213,17 +222,18 @@ export async function listDueItemIdsInSet(
   db: Queryable = pool,
 ): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
-    `SELECT "id" FROM "VocabularyItem"
-     WHERE "userId" = $1 AND "vocabularySetId" = $2 AND "status" <> 'NEW' AND "dueAt" <= $3
-       AND NOT "suspended"
-     ORDER BY "dueAt" ASC
+    `SELECT i."id" FROM "VocabularyItem" i JOIN "VocabularyCard" c ON c."itemId" = i."id"
+     WHERE i."userId" = $1 AND i."vocabularySetId" = $2 AND c."status" <> 'NEW' AND c."dueAt" <= $3
+       AND NOT c."suspended"
+     GROUP BY i."id"
+     ORDER BY min(c."dueAt") ASC
      LIMIT $4`,
     [userId, setId, now, limit],
   );
   return rows.map((row) => row.id);
 }
 
-/** Never-studied words of the set that are not suspended, oldest saved first. */
+/** Words of the set never studied on any card and not suspended, oldest saved first. */
 export async function listNewItemIdsInSet(
   userId: string,
   setId: string,
@@ -231,11 +241,28 @@ export async function listNewItemIdsInSet(
   db: Queryable = pool,
 ): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
-    `SELECT "id" FROM "VocabularyItem"
-     WHERE "userId" = $1 AND "vocabularySetId" = $2 AND "status" = 'NEW' AND NOT "suspended"
-     ORDER BY "createdAt" ASC
+    `SELECT i."id" FROM "VocabularyItem" i JOIN "VocabularyCard" c ON c."itemId" = i."id"
+     WHERE i."userId" = $1 AND i."vocabularySetId" = $2
+     GROUP BY i."id"
+     HAVING bool_and(c."status" = 'NEW') AND NOT bool_and(c."suspended")
+     ORDER BY i."createdAt" ASC
      LIMIT $3`,
     [userId, setId, limit],
   );
   return rows.map((row) => row.id);
+}
+
+/** Gives these words of the user one note type; each keeps its card and schedule. */
+export async function setItemsNoteType(
+  userId: string,
+  itemIds: string[],
+  noteType: NoteType,
+  db: Queryable = pool,
+): Promise<void> {
+  if (itemIds.length === 0) return;
+  await db.query(
+    `UPDATE "VocabularyItem" SET "noteType" = $3, "updatedAt" = now()
+     WHERE "userId" = $1 AND "id" = ANY($2::uuid[]) AND "noteType" <> $3`,
+    [userId, itemIds, noteType],
+  );
 }

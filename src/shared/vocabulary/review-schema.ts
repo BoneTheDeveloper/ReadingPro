@@ -1,10 +1,16 @@
 import { z } from "zod";
 import { PartOfSpeech, ReviewRating, VocabularyStatus } from "@/shared/enums";
+import { NoteTypeSchema } from "./note-type";
 
-/** A word as shown in review, with the due date each rating would produce. */
+/** One card of a word as shown in review, with the due date each rating would produce. */
 const ReviewCardSchema = z.object({
+  /** The card. */
   id: z.string().uuid(),
+  /** The word it belongs to. */
+  itemId: z.string().uuid(),
   vocabularySetId: z.string().uuid(),
+  noteType: NoteTypeSchema,
+  template: z.enum(["forward", "typing", "cloze"]),
   term: z.string(),
   translation: z.string(),
   partofSpeech: z.nativeEnum(PartOfSpeech),
@@ -55,7 +61,7 @@ export const ReviewSessionCreateInputSchema = z.object({
 export const ReviewSessionIdParamSchema = z.object({ id: z.string().uuid() });
 
 export const ReviewRatingInputSchema = z.object({
-  vocabularyItemId: z.string().uuid(),
+  cardId: z.string().uuid(),
   rating: z.nativeEnum(ReviewRating),
   /* Generated once per rating by the client; a resend reuses it. */
   clientReviewId: z.string().uuid(),

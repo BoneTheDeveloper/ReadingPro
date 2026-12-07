@@ -13,7 +13,7 @@ import {
 import { cn } from "@/client/lib/utils";
 import type { VocabularySet } from "@/shared/vocabulary/set-schema";
 
-export type DeckAction = "rename" | "export" | "delete";
+export type DeckAction = "settings" | "export" | "delete";
 
 const ROW =
   "grid grid-cols-[minmax(0,1fr)_44px_44px_44px_92px] items-center gap-1 border-b border-border px-3 py-1.5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_64px_64px_64px_112px]";
@@ -72,7 +72,7 @@ export function DeckTable({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[180px]">
-                <DropdownMenuItem onSelect={() => onAction("rename", set)}>Đổi tên</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onAction("settings", set)}>Cài đặt bộ</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => onAction("export", set)}>Xuất bộ</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem

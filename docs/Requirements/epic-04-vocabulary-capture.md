@@ -18,7 +18,7 @@ Look up a word selected in a passage I own, to understand it without leaving the
 Scenario: Look up a word (every plan)
   Given I select an English word in a passage I own and press "Dịch"
   Then the Studio "Tra từ" view opens, expanding the Studio panel if it was collapsed
-  And it shows the dictionary entry: headword, phonetic, meanings grouped by part of speech, and examples
+  And it shows the dictionary entry: headword, UK and US pronunciation, meanings grouped by part of speech, and examples
   And the lookup is added to the passage's "Từ đã tra" list
   And no AI model is called
 
@@ -57,6 +57,12 @@ Scenario: AI meaning for a Free user
 - Meanings come from the OVDP / Hồ Ngọc Đức English-Vietnamese dictionary, imported into
   the database (see the README, "Dictionary data"). Only single-word headwords are imported;
   phrasal verbs live inside the verb's entry as idioms.
+- Pronunciation is fetched by the server and kept for 30 days (1 day when the word has none):
+  the IPA from the Free Dictionary API (dictionaryapi.dev), whose own audio files are no longer
+  served, and the recordings from Wikimedia Commons (`En-uk-<word>.ogg`, `En-us-<word>.ogg`). Each of the UK and US buttons shows its
+  IPA and plays a real recording; without one, the browser's speech reads the word in that
+  accent and the button is marked "máy". The same buttons appear on review cards and in
+  "Duyệt".
 - The view also opens outside translators (Google Dịch for the word or the sentence,
   Cambridge, Oxford Learner's, DeepL) in one reused popup window.
 - The AI meaning is cached on the client for the current session and is not stored.
@@ -121,11 +127,13 @@ Scenario: Export
   Given words in my sets
   When I choose "Xuất bộ" and one set or every set
   Then I get a text file Anki imports without mapping columns
-  And each note has the word on the front; the translation, part of speech and the
-    sentence with the word bolded on the back; and its set as the deck
+  And each note keeps its note type under Anki's own name (Basic, Basic (type in the
+    answer), Cloze) and its set as the deck
+  And a Basic note has the word on the front; the translation, part of speech and the
+    sentence with the word bolded on the back
 
 Scenario: Import
-  Given an exported file, or a "Notes in Plain Text" export of Basic notes from Anki
+  Given an exported file, or a "Notes in Plain Text" export of notes of Anki's default types
   When I choose it with "Nhập bộ"
   Then I see the sets in the file, marked new or existing, and every row that cannot be read
     with its line number
@@ -134,6 +142,9 @@ Scenario: Import
   When I confirm
   Then the words are saved as NEW in one step and the missing sets are created
   And a nested deck name "A::B" becomes the set "A - B"
+  And each note keeps its note type; a file without one is read as Basic
+  And a "Basic (and reversed card)" or "Basic (optional reversed card)" note is read as Basic
+  And a Cloze note whose sentence lost the word is listed as unreadable
 ```
 
 - A file is limited to 2 MB and 2,000 rows; a set name to 60 characters.

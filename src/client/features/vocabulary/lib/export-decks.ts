@@ -1,11 +1,20 @@
 // Writes the text format Anki imports without a column-mapping step
-// (https://docs.ankiweb.net/importing/text-files.html). import-anki.ts reads it
-// back, so the shape of the back side must stay in step with that parser.
+// (https://docs.ankiweb.net/importing/text-files.html). Each row names its
+// Anki note type, whose fields follow. import-anki.ts reads it back, so the
+// shape of every field must stay in step with that parser.
+import type { NoteType } from "@/shared/vocabulary/note-type";
 import type { VocabularyItem } from "@/shared/vocabulary/schema";
 import { findTerm } from "@/shared/vocabulary/term-match";
 import { POS_LABEL } from "./part-of-speech";
 
-const HEADER = ["#separator:tab", "#html:true", "#notetype:Basic", "#deck column:3", "#tags column:4"];
+/** The names of Anki's own default note types. */
+export const ANKI_NOTE_TYPE: Record<NoteType, string> = {
+  basic: "Basic",
+  basic_typing: "Basic (type in the answer)",
+  cloze: "Cloze",
+};
+
+const HEADER = ["#separator:tab", "#html:true", "#notetype column:1", "#deck column:2", "#tags column:3"];
 const TAG = "readingpro";
 
 const clean = (value: string) => value.replace(/[\t\r\n]+/g, " ");
@@ -29,19 +38,49 @@ function sentenceHtml(sentence: string, term: string): string {
 
 type ExportItem = Pick<
   VocabularyItem,
-  "term" | "translation" | "partofSpeech" | "contextSentence" | "vocabularySetId"
+  "term" | "translation" | "partofSpeech" | "contextSentence" | "vocabularySetId" | "noteType"
 >;
 
+function meaningHtml(item: ExportItem): string {
+  let meaning = escapeHtml(item.translation);
+  if (item.partofSpeech !== "OTHER") meaning += ` <i>(${POS_LABEL[item.partofSpeech]})</i>`;
+  return meaning;
+}
+
 function backHtml(item: ExportItem): string {
-  let back = escapeHtml(item.translation);
-  if (item.partofSpeech !== "OTHER") back += ` <i>(${POS_LABEL[item.partofSpeech]})</i>`;
-  if (item.contextSentence) back += `<br><br><small>${sentenceHtml(item.contextSentence, item.term)}</small>`;
-  return back;
+  const back = meaningHtml(item);
+  if (!item.contextSentence) return back;
+  return `${back}<br><br><small>${sentenceHtml(item.contextSentence, item.term)}</small>`;
+}
+
+/** Cloze text: the sentence with the word in Anki's `{{c1::...}}`. */
+function clozeHtml(sentence: string, term: string): string {
+  const match = findTerm(sentence, term);
+  if (!match) return escapeHtml(sentence);
+  const [before, word, after] = [
+    sentence.slice(0, match.start),
+    sentence.slice(match.start, match.end),
+    sentence.slice(match.end),
+  ].map(escapeHtml);
+  return `${before}{{c1::${word}}}${after}`;
+}
+
+/** The note's fields in the order its Anki note type has them. */
+function noteFields(item: ExportItem): string[] {
+  switch (item.noteType) {
+    // The meaning is shown and the English word typed, so it is the Back field.
+    case "basic_typing":
+      return [backHtml(item), escapeHtml(item.term)];
+    case "cloze":
+      return [clozeHtml(item.contextSentence ?? "", item.term), `<b>${escapeHtml(item.term)}</b>: ${meaningHtml(item)}`];
+    default:
+      return [escapeHtml(item.term), backHtml(item)];
+  }
 }
 
 export function buildAnkiText(items: ExportItem[], deckNames: ReadonlyMap<string, string>): string {
   const rows = items.map((item) =>
-    [escapeHtml(item.term), backHtml(item), clean(deckNames.get(item.vocabularySetId) ?? ""), TAG]
+    [ANKI_NOTE_TYPE[item.noteType], clean(deckNames.get(item.vocabularySetId) ?? ""), TAG, ...noteFields(item)]
       .map(field)
       .join("\t"),
   );

@@ -11,7 +11,7 @@ type UserSettings = Omit<StudySettings, "level"> & {
 };
 
 const SETTINGS_COLUMNS = `"timezone", "desiredRetention", "fsrsParams", "dailyNewLimit",
-  "dailyReviewLimit", "newCardOrder", "studyOrder", "autoSpeak"`;
+  "dailyReviewLimit", "newCardOrder", "studyOrder"`;
 
 export async function findUserSettings(
   userId: string,
@@ -36,8 +36,7 @@ export async function updateStudySettings(
          "dailyReviewLimit" = COALESCE($3::int, "dailyReviewLimit"),
          "newCardOrder" = COALESCE($4, "newCardOrder"),
          "studyOrder" = COALESCE($5, "studyOrder"),
-         "desiredRetention" = COALESCE($6::double precision, "desiredRetention"),
-         "autoSpeak" = COALESCE($7::boolean, "autoSpeak")
+         "desiredRetention" = COALESCE($6::double precision, "desiredRetention")
      WHERE "id" = $1
      RETURNING ${SETTINGS_COLUMNS}`,
     [
@@ -47,7 +46,6 @@ export async function updateStudySettings(
       fields.newCardOrder ?? null,
       fields.studyOrder ?? null,
       fields.desiredRetention ?? null,
-      fields.autoSpeak ?? null,
     ],
   );
   return rows[0] ?? null;

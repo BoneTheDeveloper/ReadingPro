@@ -26,7 +26,11 @@ export const CardSuspendInputSchema = z.object({ suspended: z.boolean(), session
 
 export const CardBuryInputSchema = z.object({ sessionId });
 
-export const CardDeleteQuerySchema = z.object({ sessionId });
+export const CardDeleteQuerySchema = z.object({
+  sessionId,
+  /** The card being studied, which undoing the delete shows again. */
+  cardId: z.string().uuid().optional(),
+});
 
 export const CardGradeInputSchema = z.object({
   rating: z.nativeEnum(ReviewRating),

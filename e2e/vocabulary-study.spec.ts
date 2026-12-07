@@ -112,3 +112,19 @@ test("browses, edits and reschedules words, and the statistics follow", async ({
   await page.getByRole("group", { name: "Khoảng thời gian của Lượt ôn" }).getByRole("button", { name: "1 năm" }).click();
   await expect(page.getByRole("img", { name: "Lượt ôn: tổng 1" })).toBeVisible();
 });
+
+test("a word is one card, and a typing card checks the answer", async ({ page }) => {
+  await post(page, "/api/vocabulary", word("sun"));
+  await post(page, "/api/vocabulary", { ...word("moon"), noteType: "basic_typing" });
+  await page.goto("/review");
+  await expect(page.getByLabel("Mới 2")).toBeVisible();
+
+  await expect(term(page, "sun")).toBeVisible();
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: /Tốt/ }).click();
+
+  await page.getByRole("textbox", { name: "Gõ từ tiếng Anh" }).fill("mon");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("So sánh câu trả lời")).toContainText("mon");
+  await expect(term(page, "moon")).toBeVisible();
+});

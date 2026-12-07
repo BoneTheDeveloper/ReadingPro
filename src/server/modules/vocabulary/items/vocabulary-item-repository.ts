@@ -1,9 +1,9 @@
 import { pool, type Queryable } from "@/server/lib/db";
-import type { PartOfSpeech, VocabularyStatus } from "@/shared/enums";
-import type { ScheduleState } from "../fsrs-scheduler";
+import type { PartOfSpeech } from "@/shared/enums";
+import type { NoteType } from "@/shared/vocabulary/note-type";
 
-/** A full "VocabularyItem" row. */
-export type VocabularyItemRow = ScheduleState & {
+/** A full "VocabularyItem" row: the word (an Anki note), without its cards. */
+export type VocabularyItemRow = {
   id: string;
   userId: string;
   term: string;
@@ -11,6 +11,7 @@ export type VocabularyItemRow = ScheduleState & {
   translation: string;
   sourceLanguage: string;
   partofSpeech: PartOfSpeech;
+  noteType: NoteType;
   createdAt: Date;
   updatedAt: Date;
   contextSentence: string | null;
@@ -18,17 +19,12 @@ export type VocabularyItemRow = ScheduleState & {
   contextGenerated: boolean;
   passageId: string | null;
   vocabularySetId: string;
-  suspended: boolean;
-  buriedUntil: Date | null;
-  requeuedAt: Date | null;
 };
 
-export const ITEM_COLUMN_NAMES = [
+const ITEM_COLUMN_NAMES = [
   "id", "userId", "term", "targetLanguage", "translation", "sourceLanguage", "partofSpeech",
-  "createdAt", "updatedAt", "contextSentence", "contextTranslation",
-  "contextGenerated", "difficulty", "dueAt", "lapses",
-  "lastReviewAt", "learningSteps", "passageId", "reps", "scheduledDays", "stability", "status",
-  "vocabularySetId", "suspended", "buriedUntil", "requeuedAt",
+  "noteType", "createdAt", "updatedAt", "contextSentence", "contextTranslation",
+  "contextGenerated", "passageId", "vocabularySetId",
 ] as const satisfies readonly (keyof VocabularyItemRow)[];
 
 /** Every item column, optionally qualified with a table alias for joins. */
@@ -37,7 +33,7 @@ export function itemColumns(alias?: string): string {
   return ITEM_COLUMN_NAMES.map((name) => `${prefix}"${name}"`).join(", ");
 }
 
-/** Always a new item: the same term and meaning may be saved more than once. */
+/** Always a new item: the same term and meaning may be saved more than once. Add its card with addCards. */
 export async function insertVocabularyItem(
   item: {
     userId: string;
@@ -49,13 +45,15 @@ export async function insertVocabularyItem(
     contextSentence: string | null;
     passageId: string | null;
     vocabularySetId: string;
+    noteType: NoteType;
   },
   db: Queryable = pool,
 ): Promise<VocabularyItemRow> {
   const { rows } = await db.query<VocabularyItemRow>(
     `INSERT INTO "VocabularyItem" ("userId", "term", "translation", "sourceLanguage",
-       "targetLanguage", "partofSpeech", "contextSentence", "passageId", "vocabularySetId")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       "targetLanguage", "partofSpeech", "contextSentence", "passageId", "vocabularySetId",
+       "noteType")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING ${itemColumns()}`,
     [
       item.userId,
@@ -67,14 +65,16 @@ export async function insertVocabularyItem(
       item.contextSentence,
       item.passageId,
       item.vocabularySetId,
+      item.noteType,
     ],
   );
   return rows[0];
 }
 
 /**
- * Inserts many new words at once. Their save times are a millisecond apart in
- * list order, so new cards are studied in the order given.
+ * Inserts many new words at once and returns their ids. Their save times are a
+ * millisecond apart in list order, so new cards are studied in the order given.
+ * Add their cards with addCards.
  */
 export async function insertVocabularyItems(
   userId: string,
@@ -84,17 +84,21 @@ export async function insertVocabularyItems(
     partofSpeech: PartOfSpeech;
     contextSentence: string | null;
     vocabularySetId: string;
+    noteType: NoteType;
   }>,
   db: Queryable = pool,
-): Promise<void> {
-  if (items.length === 0) return;
-  await db.query(
+): Promise<string[]> {
+  if (items.length === 0) return [];
+  const { rows } = await db.query<{ id: string }>(
     `INSERT INTO "VocabularyItem" ("userId", "term", "translation", "partofSpeech",
-       "contextSentence", "vocabularySetId", "sourceLanguage", "targetLanguage", "createdAt")
-     SELECT $1, t.term, t.translation, t.pos::"PartOfSpeech", t.sentence, t.set_id, 'en', 'vi',
+       "contextSentence", "vocabularySetId", "noteType", "sourceLanguage",
+       "targetLanguage", "createdAt")
+     SELECT $1, t.term, t.translation, t.pos::"PartOfSpeech", t.sentence, t.set_id, t.note_type,
+            'en', 'vi',
             now() - (cardinality($2::text[]) - t.position) * interval '1 millisecond'
-     FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::uuid[])
-          WITH ORDINALITY AS t(term, translation, pos, sentence, set_id, position)`,
+     FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::uuid[], $7::text[])
+          WITH ORDINALITY AS t(term, translation, pos, sentence, set_id, note_type, position)
+     RETURNING "id"`,
     [
       userId,
       items.map((i) => i.term),
@@ -102,8 +106,10 @@ export async function insertVocabularyItems(
       items.map((i) => i.partofSpeech),
       items.map((i) => i.contextSentence),
       items.map((i) => i.vocabularySetId),
+      items.map((i) => i.noteType),
     ],
   );
+  return rows.map((row) => row.id);
 }
 
 /**
@@ -212,6 +218,7 @@ export async function updateVocabularyItem(
     partofSpeech?: PartOfSpeech;
     contextSentence?: string | null;
     vocabularySetId?: string;
+    noteType?: NoteType;
   },
   db: Queryable = pool,
 ): Promise<VocabularyItemRow | null> {
@@ -226,6 +233,7 @@ export async function updateVocabularyItem(
          "contextGenerated" = "contextGenerated"
                               AND NOT ($6::boolean AND "contextSentence" IS DISTINCT FROM $7),
          "vocabularySetId" = COALESCE($8::uuid, "vocabularySetId"),
+         "noteType" = COALESCE($9, "noteType"),
          "updatedAt" = now()
      WHERE "id" = $1 AND "userId" = $2
      RETURNING ${itemColumns()}`,
@@ -238,45 +246,8 @@ export async function updateVocabularyItem(
       fields.contextSentence !== undefined,
       fields.contextSentence ?? null,
       fields.vocabularySetId ?? null,
+      fields.noteType ?? null,
     ],
   );
   return rows[0] ?? null;
-}
-
-/** Writes the card's study flags; `undefined` leaves one unchanged. */
-export async function updateCardFlags(
-  id: string,
-  flags: { suspended?: boolean; buriedUntil?: Date; requeuedAt?: Date | null },
-  db: Queryable = pool,
-): Promise<void> {
-  await db.query(
-    `UPDATE "VocabularyItem"
-     SET "suspended" = COALESCE($2::boolean, "suspended"),
-         "buriedUntil" = COALESCE($3::timestamptz, "buriedUntil"),
-         "requeuedAt" = CASE WHEN $4::boolean THEN $5::timestamptz ELSE "requeuedAt" END,
-         "updatedAt" = now()
-     WHERE "id" = $1`,
-    [
-      id,
-      flags.suspended ?? null,
-      flags.buriedUntil ?? null,
-      flags.requeuedAt !== undefined,
-      flags.requeuedAt ?? null,
-    ],
-  );
-}
-
-/** Suspended words are left out of the status counts and counted on their own. */
-export async function countVocabularyItemsByStatus(
-  userId: string,
-  db: Queryable = pool,
-): Promise<{ status: VocabularyStatus; count: number; suspended: number }[]> {
-  const { rows } = await db.query<{ status: VocabularyStatus; count: number; suspended: number }>(
-    `SELECT "status", (COUNT(*) FILTER (WHERE NOT "suspended"))::int AS "count",
-            (COUNT(*) FILTER (WHERE "suspended"))::int AS "suspended"
-     FROM "VocabularyItem" WHERE "userId" = $1
-     GROUP BY "status"`,
-    [userId],
-  );
-  return rows;
 }

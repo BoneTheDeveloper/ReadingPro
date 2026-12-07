@@ -7,6 +7,7 @@ import {
   GeneratedDeckResultSchema,
   VocabularySetDeleteResponseSchema,
   VocabularySetSchema,
+  VocabularySetUpdateResponseSchema,
   type GeneratedDeckConfirmInput,
   type VocabularySetCreateInput,
   type VocabularySetGenerateInput,
@@ -66,7 +67,7 @@ export function useUpdateVocabularySetMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "sets", "update"] as const,
     mutationFn: ({ id, ...input }: { id: string } & VocabularySetUpdateInput) =>
-      fetchJson(`/api/vocabulary-set/${id}`, VocabularySetSchema, {
+      fetchJson(`/api/vocabulary-set/${id}`, VocabularySetUpdateResponseSchema, {
         method: "PATCH",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),

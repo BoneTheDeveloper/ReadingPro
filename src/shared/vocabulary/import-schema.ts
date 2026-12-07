@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PartOfSpeech } from "@/shared/enums";
 import { ContextSentenceSchema, TermSchema, TranslationSchema } from "@/shared/vocabulary/schema";
 import { flattenDeckPath } from "@/shared/vocabulary/deck-name";
+import { NoteTypeSchema } from "@/shared/vocabulary/note-type";
 import { SetNameSchema } from "@/shared/vocabulary/set-schema";
 
 export const IMPORT_MAX_ROWS = 2000;
@@ -16,6 +17,8 @@ export const VocabularyImportRowSchema = z.object({
   partofSpeech: z.nativeEnum(PartOfSpeech),
   contextSentence: ContextSentenceSchema.optional(),
   deckName: DeckNameSchema.optional(),
+  /** The deck's default when absent. */
+  noteType: NoteTypeSchema.optional(),
 });
 
 export type VocabularyImportRow = z.output<typeof VocabularyImportRowSchema>;

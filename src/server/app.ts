@@ -9,6 +9,7 @@ import { reviewRoutes, vocabularyRoutes, vocabularySetRoutes } from "@/server/mo
 import { translateRoutes } from "@/server/modules/translate";
 import { chatRoutes } from "@/server/modules/chat";
 import { wordLookupRoutes } from "@/server/modules/word-lookup";
+import { pronunciationRoutes } from "@/server/modules/pronunciation";
 import { sepayWebhookRoutes, subscriptionRoutes } from "@/server/modules/subscription";
 import type { AppEnv } from "@/server/env";
 
@@ -26,6 +27,7 @@ const app = new Hono<AppEnv>()
   .route("/review", reviewRoutes)
   .route("/translate", translateRoutes)
   .route("/word-lookup", wordLookupRoutes)
+  .route("/pronunciation", pronunciationRoutes)
   .route("/ai-chat", chatRoutes)
   .route("/subscription", subscriptionRoutes)
   // Public: called by SePay, authenticated by its API key.

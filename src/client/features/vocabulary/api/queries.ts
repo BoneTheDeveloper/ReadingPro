@@ -39,13 +39,14 @@ export const vocabularyQueries = {
         fetchJson("/api/vocabulary/settings", StudySettingsSchema, { signal }),
     }),
 
-  preview: (id: string) =>
+  /** What each rating would do to a card. */
+  preview: (cardId: string) =>
     queryOptions({
-      queryKey: [...vocabularyQueries.all(), "preview", id] as const,
+      queryKey: [...vocabularyQueries.all(), "preview", cardId] as const,
       // The intervals depend on the clock.
       staleTime: 0,
       queryFn: ({ signal }) =>
-        fetchJson(`/api/vocabulary/${id}/preview`, CardPreviewResponseSchema, { signal }),
+        fetchJson(`/api/vocabulary/cards/${cardId}/preview`, CardPreviewResponseSchema, { signal }),
     }),
 };
 

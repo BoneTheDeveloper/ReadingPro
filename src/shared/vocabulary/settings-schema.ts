@@ -17,8 +17,6 @@ export const StudySettingsSchema = z.object({
   newCardOrder: z.enum(["saved", "random"]),
   studyOrder: z.enum(["reviewFirst", "newFirst", "mixed"]),
   level: z.enum(["light", "normal", "deep"]),
-  /** Speak the word when its card appears. */
-  autoSpeak: z.boolean(),
 });
 
 export type StudySettings = z.infer<typeof StudySettingsSchema>;
@@ -36,5 +34,4 @@ export const STUDY_SETTINGS_DEFAULT: StudySettings = {
   newCardOrder: "saved",
   studyOrder: "reviewFirst",
   level: "normal",
-  autoSpeak: false,
 };

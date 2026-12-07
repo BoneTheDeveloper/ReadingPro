@@ -16,7 +16,7 @@ import {
 } from "@/shared/vocabulary/settings-schema";
 import { useUpdateStudySettingsMutation } from "../api/mutations";
 import { vocabularyQueries } from "../api/queries";
-import { CHECKBOX_CLASS, FIELD_LABEL, SELECT_CLASS } from "../lib/field-classes";
+import { FIELD_LABEL, SELECT_CLASS } from "../lib/field-classes";
 import { Modal, ModalActions } from "./modal";
 
 const LEVELS: Array<{ value: StudyLevel; label: string; hint: string }> = [
@@ -145,14 +145,6 @@ function SettingsForm({ initial, onClose }: { initial: StudySettings; onClose: (
           ))}
         </div>
         <p className="text-xs text-ink-3">Ôn kỹ hơn thì nhớ chắc hơn nhưng mỗi ngày phải ôn nhiều thẻ hơn.</p>
-      </div>
-
-      <div className={SECTION}>
-        <h3 className={HEADING}>Âm thanh</h3>
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
-          <input type="checkbox" className={CHECKBOX_CLASS} checked={values.autoSpeak} onChange={(e) => set("autoSpeak", e.target.checked)} />
-          Tự đọc từ khi hiện thẻ
-        </label>
       </div>
 
       <ModalActions

@@ -43,7 +43,6 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
   const queryClient = useQueryClient();
   const due = useQuery(reviewQueries.due(setId));
   const sets = useQuery(vocabularySetQueries.list()).data;
-  const settings = useQuery(vocabularyQueries.settings()).data;
   const startSession = useStartReviewSessionMutation();
   const rateCard = useRateCardMutation();
   const undo = useUndoMutation();
@@ -133,7 +132,7 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
       pendingReviewId.current ??= crypto.randomUUID();
       const result = await rateCard.mutateAsync({
         sessionId: await sessionId(),
-        vocabularyItemId: card.id,
+        cardId: card.id,
         rating,
         clientReviewId: pendingReviewId.current,
         durationMs: Math.min(MAX_DURATION_MS, Date.now() - shownAt),
@@ -152,7 +151,7 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
     run(async () => {
       if (!card) return;
       try {
-        const undoId = await sendCardAction(card.id, action(await sessionId()));
+        const undoId = await sendCardAction({ cardId: card.id, itemId: card.itemId }, action(await sessionId()));
         pendingReviewId.current = null;
         setStudy((state) => advance(state, { undoId }));
         setNotice(message(card.term));
@@ -184,9 +183,9 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
     run(async () => {
       const fields = draft && parseDraft(draft);
       if (!card || !fields) return;
-      const saved = await update.mutateAsync({ id: card.id, ...fields });
+      const saved = await update.mutateAsync({ id: card.itemId, ...fields });
       setStudy((state) =>
-        editCard(state, card.id, {
+        editCard(state, card.itemId, {
           term: saved.term,
           translation: saved.translation,
           partofSpeech: saved.partofSpeech,
@@ -336,7 +335,9 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
 
         {dialog === "delete" && card && (
           <div role="alertdialog" aria-label="Xác nhận xoá" className="flex w-full max-w-[720px] flex-wrap items-center gap-2.5 rounded-[6px] border border-danger/40 bg-danger-soft px-4 py-3 text-sm">
-            <span className="flex-1">Xoá từ “{card.term}”?</span>
+            <span className="flex-1">
+              Xoá từ “{card.term}”?
+            </span>
             <Button
               variant="destructive"
               size="sm"
@@ -384,7 +385,6 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
                 shownAt={shownAt}
                 flipped={flipped}
                 busy={busy || dialog !== null}
-                autoSpeak={settings?.autoSpeak ?? false}
                 onFlip={() => setFlipped(true)}
                 onRate={rate}
               />
@@ -407,13 +407,16 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
 
 /** Studied cards of the set (or of every set) that will be due by the end of tomorrow. */
 function countDueTomorrow(
-  sets: Array<{ id: string; items: Array<{ status: ReviewCardData["status"]; dueAt: Date; suspended: boolean }> }>,
+  sets: Array<{
+    id: string;
+    items: Array<{ cards: Array<{ status: ReviewCardData["status"]; dueAt: Date; suspended: boolean }> }>;
+  }>,
   setId?: string,
 ): number {
   const now = new Date();
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
   return sets
     .filter((set) => !setId || set.id === setId)
-    .flatMap((set) => set.items)
-    .filter((item) => !item.suspended && item.status !== "NEW" && item.dueAt < end).length;
+    .flatMap((set) => set.items.flatMap((item) => item.cards))
+    .filter((card) => !card.suspended && card.status !== "NEW" && card.dueAt < end).length;
 }

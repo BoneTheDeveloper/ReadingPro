@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createTestUser, deleteTestUsers } from "@/server/test/users";
-import { VocabularyImportInputSchema } from "@/shared/vocabulary/import-schema";
+import { VocabularyImportInputSchema, type VocabularyImportRow } from "@/shared/vocabulary/import-schema";
 import { createVocabularySetForUser, listVocabularySetsForUser } from "../sets/vocabulary-set-service";
 import { importVocabularyForUser } from "./vocabulary-import-service";
 import { listVocabularyItemsForUser, storeVocabularyItemForUser } from "./vocabulary-item-service";
@@ -21,7 +21,7 @@ const row = (term: string, deckName?: string) => ({
   deckName,
 });
 
-const request = (rows: ReturnType<typeof row>[], extra: { defaultSetId?: string; duplicates?: "skip" | "allow" } = {}) =>
+const request = (rows: Array<ReturnType<typeof row> & Partial<VocabularyImportRow>>, extra: { defaultSetId?: string; duplicates?: "skip" | "allow" } = {}) =>
   VocabularyImportInputSchema.parse({ rows, duplicates: "skip", ...extra });
 
 const pathsAndWords = async (userId: string) =>
@@ -48,7 +48,29 @@ describe("vocabulary import service", () => {
       ["IELTS - Unit 1", ["a", "b"]],
       ["IELTS - Unit 2", ["c"]],
     ]);
-    expect((await listVocabularyItemsForUser(userId)).every((i) => i.status === "NEW")).toBe(true);
+    const items = await listVocabularyItemsForUser(userId);
+    expect(items.every((i) => i.cards.length === 1 && i.cards[0].status === "NEW")).toBe(true);
+  });
+
+  it("keeps each row's note type and gives every word one card", async () => {
+    const userId = await newUser();
+
+    await importVocabularyForUser(
+      userId,
+      request([
+        { ...row("typed"), noteType: "basic_typing" },
+        { ...row("hole"), noteType: "cloze", contextSentence: "A hole in the wall." },
+        row("plain"),
+      ]),
+    );
+
+    const items = await listVocabularyItemsForUser(userId);
+    const byTerm = Object.fromEntries(items.map((i) => [i.term, [i.noteType, i.cards.map((c) => c.ordinal)]]));
+    expect(byTerm).toEqual({
+      typed: ["basic_typing", [0]],
+      hole: ["cloze", [0]],
+      plain: ["basic", [0]],
+    });
   });
 
   it("skips words saved already or repeated in the file, without making empty sets", async () => {

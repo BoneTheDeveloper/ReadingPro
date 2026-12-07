@@ -11,7 +11,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { PronunciationButtons } from "@/client/features/pronunciation";
 import { cn } from "@/client/lib/utils";
+import type { NoteType } from "@/shared/vocabulary/note-type";
 import type { VocabularyItem } from "@/shared/vocabulary/schema";
 import { useCardActionMutation, type CardAction } from "../api/card-action-mutations";
 import { useUpdateVocabularyMutation } from "../api/mutations";
@@ -24,24 +26,37 @@ import { DeckPicker } from "./deck-picker";
 import { FIELD_LABEL } from "../lib/field-classes";
 import { ResetCardDialog } from "./reset-card-dialog";
 import { parseDraft, toDraft, type WordDraft } from "../lib/word-draft";
+import { NoteTypeFields } from "./note-type-fields";
+import { noteTypeFits } from "../lib/note-type-labels";
 import { WordFields } from "./word-fields";
 
 const TOOL = "h-8 rounded-[8px]";
 
-/** The selected word: edit its text and set, or act on its schedule. */
+type Edits = { draft: WordDraft; setId: string; type: NoteType };
+
+/**
+ * The selected word: edit its text, set and note type, or act on the schedule
+ * of its card.
+ */
 export function BrowseDetail({ item }: { item: VocabularyItem }) {
   // Null until the user types, so the fields follow the saved word.
-  const [edits, setEdits] = useState<{ draft: WordDraft; setId: string } | null>(null);
+  const [edits, setEdits] = useState<Edits | null>(null);
   const [dialog, setDialog] = useState<"reset" | "delete" | null>(null);
   const update = useUpdateVocabularyMutation();
   const act = useCardActionMutation();
   const busy = update.isPending || act.isPending;
 
-  const saved = { draft: toDraft(item), setId: item.vocabularySetId };
+  const card = item.cards[0];
+  const saved: Edits = {
+    draft: toDraft(item),
+    setId: item.vocabularySetId,
+    type: item.noteType,
+  };
   const current = edits ?? saved;
   const dirty = JSON.stringify(current) !== JSON.stringify(saved);
   const fields = parseDraft(current.draft);
-  const run = (action: CardAction) => act.mutate({ id: item.id, action });
+  const fits = noteTypeFits(current.type, current.draft.term, current.draft.contextSentence);
+  const run = (action: CardAction) => card && act.mutate({ target: { cardId: card.id, itemId: item.id }, action });
 
   return (
     <>
@@ -49,14 +64,15 @@ export function BrowseDetail({ item }: { item: VocabularyItem }) {
         className="flex flex-1 flex-col gap-3 p-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!dirty || !fields) return;
+          if (!dirty || !fields || !fits) return;
           update.mutate(
-            { id: item.id, ...fields, vocabularySetId: current.setId },
+            { id: item.id, ...fields, vocabularySetId: current.setId, noteType: current.type },
             { onSuccess: () => setEdits(null) },
           );
         }}
       >
-        {item.suspended && (
+        <PronunciationButtons term={item.term} />
+        {card?.suspended && (
           <p className="rounded bg-amber-soft px-3 py-2 text-[13px] font-semibold text-amber-text">
             Thẻ đang tạm hoãn, sẽ không xuất hiện khi học.
           </p>
@@ -67,9 +83,15 @@ export function BrowseDetail({ item }: { item: VocabularyItem }) {
             <DeckPicker value={current.setId} onChange={(setId) => setEdits({ ...current, setId })} />
           </label>
         </WordFields>
+        <NoteTypeFields
+          value={current.type}
+          onChange={(type) => setEdits({ ...current, type })}
+          term={current.draft.term}
+          sentence={current.draft.contextSentence}
+        />
         {dirty && (
           <div className="flex gap-2">
-            <Button type="submit" size="sm" className={cn(TOOL, "flex-1")} disabled={!fields || busy}>
+            <Button type="submit" size="sm" className={cn(TOOL, "flex-1")} disabled={!fields || !fits || busy}>
               Lưu
             </Button>
             <Button type="button" variant="outline" size="sm" className={TOOL} onClick={() => setEdits(null)}>
@@ -81,7 +103,9 @@ export function BrowseDetail({ item }: { item: VocabularyItem }) {
 
       {dialog === "delete" && (
         <div className="flex items-center gap-2 border-t border-danger/40 bg-danger-soft px-4 py-2.5 text-[13px]">
-          <span className="flex-1">Xoá “{item.term}”? Không thể hoàn tác.</span>
+          <span className="flex-1">
+            Xoá “{item.term}”{item.cards.length > 1 ? ` và ${item.cards.length} thẻ của nó` : ""}? Không thể hoàn tác.
+          </span>
           <Button variant="destructive" size="sm" className={TOOL} disabled={busy} onClick={() => run({ type: "delete" })}>
             Xoá
           </Button>
@@ -111,7 +135,7 @@ export function BrowseDetail({ item }: { item: VocabularyItem }) {
             </DropdownMenuContent>
           </DropdownMenu>
           <GradeMenu
-            id={item.id}
+            id={card?.id ?? item.id}
             disabled={busy}
             onGrade={(rating) => run({ type: "grade", rating, clientReviewId: crypto.randomUUID() })}
           />
@@ -123,10 +147,10 @@ export function BrowseDetail({ item }: { item: VocabularyItem }) {
             size="sm"
             className={TOOL}
             disabled={busy}
-            aria-pressed={item.suspended}
-            onClick={() => run({ type: "suspend", suspended: !item.suspended })}
+            aria-pressed={card?.suspended}
+            onClick={() => run({ type: "suspend", suspended: !card?.suspended })}
           >
-            {item.suspended ? "Bỏ tạm hoãn" : "Tạm hoãn"}
+            {card?.suspended ? "Bỏ tạm hoãn" : "Tạm hoãn"}
           </Button>
         </div>
         <div className="flex gap-1.5">
