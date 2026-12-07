@@ -3,15 +3,32 @@
 **PRD Solution area:** 5. Memorize them
 
 From the word bank the learner builds word sets — manually, or with the AI generator on a
-Pro subscription — and memorizes them through one-way (English → Vietnamese) spaced repetition,
-with each word carrying its passage context into review.
+Pro subscription — and memorizes them through spaced repetition, with each word carrying its
+passage context into review.
+
+As in Anki, a word is a note and is studied through its card, which has the schedule. A word
+has exactly one card; the word's note type decides what the card asks:
+
+| Note type | Card |
+|---|---|
+| Từ → Nghĩa (Basic) | word → meaning |
+| Gõ từ tiếng Anh | meaning shown, the English word typed and compared letter by letter |
+| Điền từ vào câu (Cloze) | the sentence with the word blanked; needs a sentence that holds the word |
+
+There is no two-way type: Anki's "Basic (and reversed card)" and "Basic (optional reversed
+card)" notes are imported as Từ → Nghĩa.
+
+A set has a default note type, chosen when it is created and changed in "Cài đặt bộ"; a word
+saved into it gets that type unless another is picked, and falls back to Basic when it has no
+sentence for a cloze. Changing a word's type keeps its card and schedule; only what the card
+asks changes. "Cài đặt bộ" can also give every word of the set the new type.
 
 A set is one level: sets do not nest, and every word is in exactly one set. A word lands in
 the set picked when saving it. Words saved without a set go into the default set. Any set can be deleted: deleting the
 default set hands that role to the oldest other set, and deleting the only set leaves an
 empty set named "Mặc định". Moving a
-word into another set takes it out of the one it was in. The review schedule lives on the
-word and moves with it.
+word into another set takes it out of the one it was in. The review schedules live on the
+word's cards and move with it.
 
 Study settings are one per user and apply to every set.
 
@@ -54,7 +71,7 @@ Scenario: Delete the only set
 - Names are unique per user, cannot contain "::" or start or end with ":".
 - "Duyệt" lists every word. It filters by one of: due, overdue, added or studied today, a
   status, or a set; it searches term and translation and sorts by column. The selected word's
-  text and set can be edited there.
+  text, set and note type can be edited there, and its card acted on.
 
 ## US-13 · Generate themed sets with AI (Pro)
 
@@ -135,9 +152,11 @@ Scenario: Review one set
   moment and are never limited.
 - A session starts with the first thing done to a card; one that belongs to no set is a
   review of all sets.
-- When the card's sentence contains the word, the front shows the sentence with the word
-  blanked; otherwise it shows the word. Space or Enter flips, 1–4 rate, R pronounces the word
-  once it is visible, Esc leaves editing.
+- Cards follow Anki's default layout: the back repeats the front above a rule, then the answer.
+  A word → meaning card shows the word; a typing card shows the meaning; a cloze card shows
+  the blanked sentence. Typed answers mark wrong letters struck
+  through and missed letters underlined; the learner still rates the card.
+- Space or Enter flips (Enter in the answer box for a typing card), 1–4 rate; Esc leaves editing.
 - A finished session shows the cards answered, remembered and forgotten, the forgotten words
   and how many cards will be due by tomorrow.
 
@@ -145,7 +164,8 @@ Scenario: Review one set
 
 - "Cài đặt" on the vocabulary page: new cards per day (default 10), maximum reviews per day
   (200), new-card order, what to study first, review level (light, normal, deep: desired
-  retention 85%, 90%, 95%) and whether to speak each word. "Khôi phục mặc định" restores them.
+  retention 85%, 90%, 95%). "Khôi phục mặc định" restores them. Nothing is spoken on its own:
+  the word is heard only from its UK and US buttons.
 
 ## US-14c · Act on a card
 
@@ -171,6 +191,8 @@ Scenario: Undo
   But not when the word was changed elsewhere since
 ```
 
+- Every action but delete applies to the card shown. Delete removes the word with all its
+  cards, and undo brings them all back.
 - "Sửa" edits the term, translation, part of speech and example during the session; edits are
   not undone.
 - "Duyệt" offers set due date, the four ratings, reset, suspend and delete, without undo. A
@@ -201,6 +223,6 @@ Scenario: Rate a card
 
 - Ratings are Again / Hard / Good / Easy. A poor recall shortens the interval; a strong
   recall lengthens it.
-- Each word has one review status, set by the scheduler (and by set due date and reset): NEW (never reviewed),
+- Each card has one review status, set by the scheduler (and by set due date and reset): NEW (never reviewed),
   LEARNING (first short learning steps), REVIEW (scheduled in days), RELEARNING (forgotten
   during review, back to short steps). The learner cannot edit it by hand.
