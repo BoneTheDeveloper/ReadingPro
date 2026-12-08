@@ -45,6 +45,18 @@ Each server module follows the same layers: `*-routes.ts` handles HTTP,
 `*-service.ts` holds the business rules, and `*-repository.ts` is the only place
 with SQL. Client and server code only share `src/shared/`.
 
+A module's `index.ts` exports only what other modules call; it never exports
+routes. `src/server/app.ts` imports each `*-routes.ts` file directly, and lint
+enforces both rules. This keeps auth and HTTP code out of the workflow step
+bundle, which crashes on Vercel when they get in.
+
+AI work that runs in a workflow (passage processing, artifact generation,
+review quizzes) is tracked by the `ai-job` module. Each run is an `AiJob` row
+with its status, error code and attempt number. A failed run gives the quota
+unit back once, unless the user caused the error. Each model call is an
+`AiCall` row with latency, tokens and outcome, and no user content. A job still
+open after 30 minutes is marked failed the next time the user lists their items.
+
 ## Getting started
 
 **1. Install and configure**
@@ -153,7 +165,22 @@ the production database.
 pnpm test         # integration tests (needs the local database running)
 pnpm typecheck
 pnpm lint
+pnpm check:workflow-bundle   # Vercel build, then loads the workflow step and flow bundles
 ```
+
+**AI evals** run the real passage generation against hand-written cases in
+`evals/passage/cases/`, one JSON file per case. Deterministic checks and an
+LLM judge score each output. Evals call real models through AI Gateway, so they
+need `AI_GATEWAY_API_KEY` and cost money. They are not part of `pnpm test`.
+
+```bash
+pnpm eval                                  # all cases
+EVAL_CASE=en-short-no-padding pnpm eval    # one case
+EVAL_JUDGE_MODEL=google/gemini-2.5-pro pnpm eval   # another judge model
+```
+
+Each run writes a report to `evals/results/` (not committed). The rules for
+writing a case are at the top of `evals/lib/passage-case.ts`.
 
 Tests use the local database and only refuse to run when `DATABASE_URL` is not
 on `localhost`. The word-lookup tests read the imported dictionary, so run
@@ -180,6 +207,11 @@ your own data is not touched.
 pnpm build        # builds the web app and the API into .output
 pnpm start        # runs the production build on port 3000
 ```
+
+Vercel deploys from GitHub (`BoneTheDeveloper/ReadingPro`): a push to `main`
+goes to production, and a push to any other branch gets a preview deployment.
+Migrate the production database before merging a change that needs a new
+migration.
 
 **Migrating the production database** is a manual step:
 
