@@ -1,6 +1,7 @@
 import { start } from "workflow/api";
 import { AppError } from "@/server/lib/errors";
-import { consumeQuota, getUserTier } from "@/server/modules/subscription";
+import { failStaleAiJobs, launchAiJob } from "@/server/modules/ai-job";
+import { consumeQuota, getUserTier, refundQuota } from "@/server/modules/subscription";
 import {
   QUIZ_MIN_WORDS,
   QuizContentSchema,
@@ -20,6 +21,7 @@ import { findSetForUser } from "../sets/vocabulary-set-repository";
 import { assignTypes, shuffle } from "./quiz-prompts";
 import {
   findQuizForUser,
+  finishQuiz,
   insertQuiz,
   listQuizCandidates,
   listQuizzesForUser,
@@ -83,8 +85,8 @@ async function requireQuiz(userId: string, id: string): Promise<QuizRow> {
 /**
  * Picks the words, spends one `review_quiz` unit and saves the quiz as
  * PENDING; a background workflow writes the questions. The learner need not
- * wait: the quiz shows up in their list when it is ready. The unit is kept if
- * the workflow fails.
+ * wait: the quiz shows up in their list when it is ready. A failed run gives
+ * the unit back.
  */
 export async function createQuizForUser(userId: string, input: QuizCreateInput): Promise<QuizSummary> {
   await requirePro(userId);
@@ -102,7 +104,7 @@ export async function createQuizForUser(userId: string, input: QuizCreateInput):
   await consumeQuota(userId, "review_quiz");
 
   const id = await insertQuiz({ userId, setId: input.setId, filters: input.filters, words });
-  await start(quizGenerationWorkflow, [{ quizId: id }]);
+  await launchQuizJob(userId, id);
   return toSummary(await requireQuiz(userId, id));
 }
 
@@ -130,11 +132,23 @@ export async function retryQuizForUser(userId: string, id: string): Promise<Quiz
   const row = await requireQuiz(userId, id);
   if (row.status !== "FAILED") throw new AppError("vocabulary_quiz.not_ready", "Only a failed quiz is retried", { id });
   await consumeQuota(userId, "review_quiz");
-  if (await requeueQuiz(userId, id)) await start(quizGenerationWorkflow, [{ quizId: id }]);
+  // Another request requeued it first: that run carries its own use.
+  if (await requeueQuiz(userId, id)) await launchQuizJob(userId, id);
+  else await refundQuota(userId, "review_quiz");
   return toSummary(await requireQuiz(userId, id));
 }
 
+function launchQuizJob(userId: string, quizId: string) {
+  return launchAiJob(
+    { kind: "QUIZ", entityId: quizId, userId, quotaFeature: "review_quiz" },
+    (jobId) => start(quizGenerationWorkflow, [{ quizId, jobId }]),
+    () => finishQuiz(quizId, { status: "FAILED" }),
+  );
+}
+
 export async function listQuizzesForUserSummary(userId: string): Promise<QuizSummary[]> {
+  // finishQuiz only moves a PENDING quiz, so a finished one keeps its result.
+  for (const quizId of await failStaleAiJobs(userId, "QUIZ")) await finishQuiz(quizId, { status: "FAILED" });
   return (await listQuizzesForUser(userId, LIST_LIMIT)).map(toSummary);
 }
 

@@ -97,3 +97,16 @@ export async function failPassageProcessing(
   );
   return rows[0] ?? null;
 }
+
+/**
+ * Fails the user's passages among `ids` that are still PENDING, for runs that
+ * died or never started. A passage that already completed keeps its result.
+ */
+export async function failPendingPassages(userId: string, ids: string[], db: Queryable = pool): Promise<void> {
+  if (ids.length === 0) return;
+  await db.query(
+    `UPDATE "Passage" SET "status" = 'FAILED'
+     WHERE "userId" = $1 AND "id" = ANY($2::uuid[]) AND "status" = 'PENDING'`,
+    [userId, ids],
+  );
+}

@@ -126,7 +126,7 @@ describe("createQuizForUser", () => {
 
     const quiz = await createQuizForUser(userId, { filters: ["learned"], size: 5 });
     expect(quiz).toMatchObject({ status: "PENDING", questionCount: 5, answered: 0, setName: null });
-    expect(start).toHaveBeenCalledWith(quizGenerationWorkflow, [{ quizId: quiz.id }]);
+    expect(start).toHaveBeenCalledWith(quizGenerationWorkflow, [{ quizId: quiz.id, jobId: expect.any(String) }]);
     expect(model).not.toHaveBeenCalled();
     expect(await usage(userId)).toBe(1);
     expect((await getQuizForUser(userId, quiz.id)).questions).toBeNull();
@@ -229,15 +229,18 @@ describe("failure and retry", () => {
     await learnedWords(userId, 4);
     const { id } = await createQuizForUser(userId, { filters: ["learned"], size: 5 });
     expect(await usage(userId)).toBe(1);
+    const [[, [run]]] = vi.mocked(start).mock.calls as unknown as [[unknown, [{ quizId: string; jobId: string }]]];
 
-    await failQuizStep({ quizId: id });
-    await failQuizStep({ quizId: id });
+    await failQuizStep(run);
+    await failQuizStep(run);
     expect((await getQuizForUser(userId, id)).status).toBe("FAILED");
     expect(await usage(userId)).toBe(0);
 
     vi.mocked(start).mockClear();
     expect(await retryQuizForUser(userId, id)).toMatchObject({ status: "PENDING" });
-    expect(start).toHaveBeenCalledWith(quizGenerationWorkflow, [{ quizId: id }]);
+    const [[, [retry]]] = vi.mocked(start).mock.calls as unknown as [[unknown, [{ quizId: string; jobId: string }]]];
+    expect(retry.quizId).toBe(id);
+    expect(retry.jobId).not.toBe(run.jobId);
     expect(await usage(userId)).toBe(1);
     await expect(retryQuizForUser(userId, id)).rejects.toMatchObject({ reason: "vocabulary_quiz.not_ready" });
   });
