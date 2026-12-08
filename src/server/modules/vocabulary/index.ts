@@ -2,3 +2,4 @@
 export { vocabularyRoutes } from "./items/vocabulary-item-routes";
 export { vocabularySetRoutes } from "./sets/vocabulary-set-routes";
 export { reviewRoutes } from "./review/review-routes";
+export { quizRoutes } from "./quiz/quiz-routes";

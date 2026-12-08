@@ -5,7 +5,7 @@ export const FEATURE_LABELS: Record<MeteredFeature, string> = {
   artifact_generate: "Tạo flashcard / câu hỏi",
   chat_message: "Tin nhắn chat với tutor",
   ai_meaning: "Nghĩa theo ngữ cảnh (AI)",
-  set_generate: "Tạo bộ từ bằng AI",
+  review_quiz: "Ôn tập bằng AI",
 };
 
 export const PLAN_LABELS: Record<ProPlanCode, { name: string; cycle: string; note?: string }> = {

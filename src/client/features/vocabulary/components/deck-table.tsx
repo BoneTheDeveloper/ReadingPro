@@ -10,10 +10,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { useIsPro } from "@/client/features/subscription";
 import { cn } from "@/client/lib/utils";
+import { ProPill } from "./pro-pill";
 import type { VocabularySet } from "@/shared/vocabulary/set-schema";
 
-export type DeckAction = "settings" | "export" | "delete";
+export type DeckAction = "quiz" | "settings" | "export" | "delete";
 
 const ROW =
   "grid grid-cols-[minmax(0,1fr)_44px_44px_44px_92px] items-center gap-1 border-b border-border px-3 py-1.5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_64px_64px_64px_112px]";
@@ -35,6 +37,7 @@ export function DeckTable({
   sets: VocabularySet[];
   onAction: (action: DeckAction, set: VocabularySet) => void;
 }) {
+  const isPro = useIsPro();
   return (
     <section className="rounded-[8px] border border-border bg-surface">
       <div className={cn(ROW, "rounded-t-[7px] bg-panel text-xs font-bold text-muted-foreground")}>
@@ -72,6 +75,10 @@ export function DeckTable({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[180px]">
+                <DropdownMenuItem onSelect={() => onAction("quiz", set)}>
+                  Ôn tập bằng AI
+                  {!isPro && <ProPill className="ml-auto" />}
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => onAction("settings", set)}>Cài đặt bộ</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => onAction("export", set)}>Xuất bộ</DropdownMenuItem>
                 <DropdownMenuSeparator />

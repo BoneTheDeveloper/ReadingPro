@@ -1,3 +1,3 @@
 // The subscription module's public API. Other modules import from here, never from its files.
 export { sepayWebhookRoutes, subscriptionRoutes } from "./subscription-routes";
-export { consumeQuota, getUserTier } from "./subscription-service";
+export { consumeQuota, getUserTier, refundQuota } from "./subscription-service";

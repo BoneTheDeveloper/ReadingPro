@@ -1,4 +1,11 @@
 import { Link } from "react-router";
+import { Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { useIsPro } from "@/client/features/subscription";
+import { getErrorMessage } from "@/client/lib/api/error-message";
+import { QUIZ_DEFAULT_SIZE } from "@/shared/vocabulary/quiz-schema";
+import { useCreateQuizMutation } from "../api/quiz-api";
+import { ProPill } from "./pro-pill";
 import { Button } from "@/client/components/ui/button";
 import { cn } from "@/client/lib/utils";
 import type { StudyState } from "../lib/study-history";
@@ -6,10 +13,12 @@ import type { StudyState } from "../lib/study-history";
 /** What one session added up to. */
 export function ReviewSummary({
   deckName,
+  setId,
   results,
   dueTomorrow,
 }: {
   deckName?: string;
+  setId?: string;
   results: StudyState["results"];
   dueTomorrow: number | null;
 }) {
@@ -61,6 +70,8 @@ export function ReviewSummary({
         </div>
       )}
 
+      {results.length > 0 && <AiQuizOffer setId={setId} forgot={words.length} />}
+
       <div className="flex flex-wrap justify-center gap-2">
         <Button asChild className="h-9 rounded-[8px]">
           <Link to="/vocabulary">Về danh sách bộ</Link>
@@ -69,6 +80,60 @@ export function ReviewSummary({
           <Link to="/vocabulary/stats">Xem thống kê</Link>
         </Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The best moment for the AI quiz: right after a session. Pro starts one in
+ * the background with one click; Free sees one quiet line, never a popup.
+ */
+function AiQuizOffer({ setId, forgot }: { setId?: string; forgot: number }) {
+  const isPro = useIsPro();
+  const create = useCreateQuizMutation();
+
+  if (!isPro) {
+    return (
+      <p className="flex flex-wrap items-center justify-center gap-2 text-center text-[13px] text-ink-3">
+        <ProPill />
+        Ôn lại các từ vừa quên bằng bài trắc nghiệm AI.
+        <Link to="/pricing" className="font-semibold text-primary hover:underline">
+          Xem gói Pro
+        </Link>
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-[8px] bg-primary/5 p-4 text-center">
+      <p className="text-sm text-foreground">
+        {forgot > 0
+          ? `Ôn thêm ${QUIZ_DEFAULT_SIZE} câu, bắt đầu từ ${forgot} từ vừa quên.`
+          : `Ôn thêm ${QUIZ_DEFAULT_SIZE} câu với các từ sắp quên.`}
+      </p>
+      {create.isSuccess ? (
+        <p className="text-[13px] text-ink-3">Đang soạn. Bài sẽ có trong “Ôn tập bằng AI” ở trang Từ vựng.</p>
+      ) : (
+        <Button
+          size="sm"
+          className="h-9 gap-1.5 rounded-[8px]"
+          disabled={create.isPending}
+          onClick={() =>
+            create.mutate(
+              { setId, filters: ["smart"], size: QUIZ_DEFAULT_SIZE },
+              { onSuccess: () => toast.success("Đang soạn bài ôn bằng AI.") },
+            )
+          }
+        >
+          {create.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+          Ôn thêm bằng AI
+        </Button>
+      )}
+      {create.error && (
+        <p className="text-[13px] text-danger" role="alert">
+          {getErrorMessage(create.error)}
+        </p>
+      )}
     </div>
   );
 }

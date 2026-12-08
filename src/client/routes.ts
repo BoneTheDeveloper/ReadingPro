@@ -12,6 +12,7 @@ export default [
     route("vocabulary", "routes/vocabulary.tsx"),
     route("vocabulary/stats", "routes/vocabulary-stats.tsx"),
     route("vocabulary/browse", "routes/vocabulary-browse.tsx"),
+    route("vocabulary/quiz/:id", "routes/vocabulary-quiz.tsx"),
     route("review", "routes/review.tsx"),
     route("account", "routes/account/layout.tsx", [
       index("routes/account/general.tsx"),

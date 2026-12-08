@@ -8,3 +8,5 @@ export { VocabularyPageClient } from "./components/vocabulary-page";
 export { ReviewPageClient } from "./components/review-page";
 export { BrowsePageClient } from "./components/browse-page";
 export { StatsPageClient } from "./components/stats-page";
+export { quizQueries } from "./api/quiz-api";
+export { QuizPageClient } from "./components/quiz-page";

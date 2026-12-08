@@ -192,6 +192,20 @@ export async function incrementUsage(
   return rows[0]?.count ?? null;
 }
 
+/** Gives one use back in the period, never below zero. */
+export async function decrementUsage(
+  userId: string,
+  feature: MeteredFeature,
+  periodKey: string,
+  db: Queryable = pool,
+): Promise<void> {
+  await db.query(
+    `UPDATE "UsageCounter" SET "count" = GREATEST("count" - 1, 0), "updatedAt" = now()
+     WHERE "userId" = $1 AND "feature" = $2 AND "periodKey" = $3`,
+    [userId, feature, periodKey],
+  );
+}
+
 export async function listUsage(
   userId: string,
   keys: { feature: MeteredFeature; periodKey: string }[],

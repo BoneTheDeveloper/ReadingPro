@@ -23,6 +23,7 @@ import {
   findPaymentOrderForUser,
   findSubscription,
   findUserPlanFields,
+  decrementUsage,
   incrementUsage,
   insertPaymentOrder,
   insertSepayTransaction,
@@ -80,6 +81,15 @@ export async function consumeQuota(userId: string, feature: MeteredFeature, now 
       resetsAt: window.resetsAt.toISOString(),
     });
   }
+}
+
+/**
+ * Gives back one use of `feature` in the current period, for work that was
+ * paid for but failed on our side.
+ */
+export async function refundQuota(userId: string, feature: MeteredFeature, now = new Date()): Promise<void> {
+  const { cycleAnchor } = await loadPlan(userId, now);
+  await decrementUsage(userId, feature, quotaWindow(FEATURE_PERIOD[feature], cycleAnchor, now).key);
 }
 
 export async function getSubscriptionStatus(userId: string, now = new Date()): Promise<SubscriptionStatus> {
