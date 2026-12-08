@@ -2,9 +2,9 @@
 
 **PRD Solution area:** 5. Memorize them
 
-From the word bank the learner builds word sets — manually, or with the AI generator on a
-Pro subscription — and memorizes them through spaced repetition, with each word carrying its
-passage context into review.
+From the word bank the learner builds word sets and memorizes them through spaced repetition,
+with each word carrying its passage context into review. On a Pro subscription, an AI quiz
+tests words already learned and sends the missed ones back to relearning.
 
 As in Anki, a word is a note and is studied through its card, which has the schedule. A word
 has exactly one card; the word's note type decides what the card asks:
@@ -73,52 +73,77 @@ Scenario: Delete the only set
   status, or a set; it searches term and translation and sorts by column. The selected word's
   text, set and note type can be edited there, and its card acted on.
 
-## US-13 · Generate themed sets with AI (Pro)
+## US-13 · Review learned words with an AI quiz (Pro)
 
-As a Pro subscriber, I can have my words sorted into themed sets with examples, instead of
-filing and writing them by hand.
+As a Pro subscriber, I can test words I have already learned with a short AI-written quiz,
+and send the ones I got wrong back to relearning.
 
 **Acceptance criteria**
 
 ```gherkin
-Scenario: Preview
-  Given I am a Pro subscriber with at least 2 due or new words in a source set
-  When I give a topic name, a source set and a size of 5 to 50 words, and generate
-  Then I see 1 to 5 topic groups holding each chosen word exactly once
-  And each word without a sentence shows a new example marked "AI" with its Vietnamese
-  And nothing is saved yet
+Scenario: Quick review with defaults
+  Given I am a Pro subscriber
+  When I open "Ôn tập bằng AI"
+  Then a "Ôn nhanh" card is ready: the deck I opened it from (or all decks), "Thông minh",
+    10 questions the first time, or else my last quiz's choices
+  And the uses left this month show under "Tạo bài ôn"
+  And "Tuỳ chỉnh" folds the deck, the word filters (chips) and 5, 10 or 20 questions
 
-Scenario: Save the preview
-  Given a preview
-  When I press "Lưu bộ"
-  Then one set "Name - Group" per group is created, or reused when it exists
-  And the words move into them
-  And empty example sentences and "other" parts of speech are filled in, all or nothing
-  And a word that has a sentence by then keeps it
+Scenario: Create in the background
+  When I press "Tạo bài ôn"
+  Then the quiz is saved at once and listed under "Bài ôn của bạn" as "Đang soạn…"
+  And I may close the dialog; a toast says when it is ready, and the button shows how many are ready
 
-Scenario: Cancel or retry
-  When I cancel while it is generating
-  Then nothing is saved
-  When I press "Tạo lại" on a preview
-  Then a new preview is made and counts as another use
+Scenario: Take it in focus mode
+  Given a ready quiz
+  When I press "Làm bài" or "Làm tiếp"
+  Then it opens on its own page /vocabulary/quiz/:id, one question at a time, 4 options, keys 1-4
+  And a right answer moves on after a second; a wrong one waits with the explanation
+  And each answer is saved, so I can leave and continue where I stopped
+
+Scenario: Results
+  Then I see my score, and the change from my last finished quiz on the same deck
+  And each missed word is a row marked "Ôn lại"; tapping it switches to "Tôi biết"
+  And "Xong" grades the "Ôn lại" words Again: they move to relearning
+
+Scenario: After a study session
+  Given I finished a study session
+  Then the summary offers "Ôn thêm bằng AI" (smart, 10 questions, this deck), made in the background
+
+Scenario: Generation fails
+  When the model fails after its retries
+  Then the quiz shows "AI không tạo được · đã hoàn lượt", the use is given back, and "Thử lại"
+    runs it again on the same words for one use
 
 Scenario: Not enough words
-  Given fewer than 2 due or new words in the source set
+  Given fewer than 4 learned words match the chosen filters
   Then I am told so, and no quota is used
 
-Scenario: Not Pro
+Scenario: Free
   Given I am on the free tier
-  Then the option is not offered, and the API refuses with plan.pro_required
+  Then the button and the deck menu item carry a "Pro" mark
+  And opening it shows what it does, one sample question to try, and "Xem gói Pro" or "Để sau"
+  And the study summary shows one quiet line with a link to the plans, never a popup
+  And the API refuses with plan.pro_required
 ```
 
-- Words are taken from the source set, suspended words left out: due words first, then
-  new words. The dialog opens on the default set.
-- Each preview uses one `set_generate` unit (Pro: 30 per month), counted before the model is
-  called and not refunded when the call fails or is cancelled.
-- The model only groups words, writes examples and names a missing part of speech. It cannot
-  add or delete words or change a term or translation. An example that does not contain its
-  term is discarded, so that word stays without one.
-- The new example appears on the review card (blanked on the front) with its translation.
+- The server picks the words, never the model. NEW and suspended cards are never included.
+  Filters: **Thông minh** (default, alone: forgotten today, fading and lapsed words first,
+  topped up with learned ones), **Vừa quên hôm nay** (rated Again today), **Sắp quên** (review
+  cards whose days since review reach 0.9 of their stability), **Hay quên** (2 or more lapses),
+  **Đã thuộc** (cards in review) and **Ôn gần đây** (reviewed in the last 7 days). Several
+  filters take words matching any of them; twice the size is taken, then a random pick.
+- Question types, chosen by the server: meaning, cloze (always used when the word has a
+  sentence) and usage. A meaning question always answers with the stored meaning.
+- The quiz is stored in `VocabularyQuiz` (status, picked words, questions, answers so far,
+  when it was applied). A background workflow writes the questions, as for studio artifacts;
+  the client polls while one is being written. The dialog lists the 10 newest quizzes.
+- Malformed questions are dropped; if fewer than half survive the run fails.
+- Each quiz uses one `review_quiz` unit (Pro: 30 per month, Free: none), counted when it is
+  saved and given back when the workflow fails.
+- Answers are checked in the browser; the quiz is self-study. Only the words the learner
+  confirms are graded, through the same scheduler as a study session, and correct answers are
+  not graded, so a quiz never lengthens an interval.
 
 ---
 
