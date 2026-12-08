@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passage Evals</title>
+<style>
+  :root {
+    --bg: #f6f8f7; --surface: #ffffff; --border: #d7e2df; --ink: #10201d; --ink-2: #364a46; --ink-3: #526662;
+    --primary: #0f766e; --pass: #15803d; --pass-soft: #dcfce7; --fail: #b91c1c; --fail-soft: #fee2e2;
+    --warn-text: #92400e; --warn-soft: #fef3c7; --muted: #e8efed;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1614; --surface: #111f1c; --border: #24413b; --ink: #e6f0ee; --ink-2: #afc3bf; --ink-3: #8aa19c;
+      --primary: #2dd4bf; --pass: #4ade80; --pass-soft: #11301f; --fail: #f87171; --fail-soft: #3a1414;
+      --warn-text: #fcd34d; --warn-soft: #3a2a0c; --muted: #182a26;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1614; --surface: #111f1c; --border: #24413b; --ink: #e6f0ee; --ink-2: #afc3bf; --ink-3: #8aa19c;
+    --primary: #2dd4bf; --pass: #4ade80; --pass-soft: #11301f; --fail: #f87171; --fail-soft: #3a1414;
+    --warn-text: #fcd34d; --warn-soft: #3a2a0c; --muted: #182a26;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  h3 { font-size: 13px; margin: 14px 0 6px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+  .sub { color: var(--ink-3); margin: 4px 0 0; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 20px 0; }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-2); font-weight: 600; }
+  select { min-height: 36px; min-width: 0; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 0 8px; font: inherit; }
+  .seg { display: inline-flex; background: var(--muted); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 7px; cursor: pointer; min-height: 32px; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--primary); box-shadow: 0 0 0 1px var(--border); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+  .card .big { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card .meta { color: var(--ink-3); font-size: 12px; overflow-wrap: anywhere; }
+  .layout { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .list { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: inherit; font: inherit; padding: 10px 12px; cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: var(--muted); }
+  .row[aria-current="true"] { background: var(--muted); box-shadow: inset 3px 0 0 var(--primary); }
+  .row .id { font-weight: 600; overflow-wrap: anywhere; }
+  .row .tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: end; }
+  .row .why { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .pass { background: var(--pass-soft); color: var(--pass); }
+  .fail { background: var(--fail-soft); color: var(--fail); }
+  .warn { background: var(--warn-soft); color: var(--warn-text); }
+  .none { background: var(--muted); color: var(--ink-3); }
+  .detail { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; min-width: 0; }
+  .cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
+  @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+  .col { min-width: 0; border-top: 1px solid var(--border); padding-top: 10px; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; max-height: 520px; overflow: auto; font-size: 13.5px; }
+  ul.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+  ul.checks li { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: start; }
+  .reason { color: var(--ink-2); font-size: 13px; }
+  .kv { color: var(--ink-2); font-size: 13px; margin: 2px 0; overflow-wrap: anywhere; }
+  .kv b { color: var(--ink); }
+  .empty { color: var(--ink-3); padding: 16px; }
+  .error { color: var(--fail); white-space: pre-wrap; overflow-wrap: anywhere; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Passage evals</h1>
+  <p class="sub" id="built"></p>
+
+  <div class="controls">
+    <label>Run chính<select id="runA"></select></label>
+    <label>So với run<select id="runB"></select></label>
+    <div class="seg" role="group" aria-label="Lọc case">
+      <button type="button" data-filter="all" aria-pressed="true">Tất cả</button>
+      <button type="button" data-filter="changed" aria-pressed="false">Có thay đổi</button>
+      <button type="button" data-filter="failing" aria-pressed="false">Đang trượt</button>
+    </div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+  <div class="layout">
+    <nav class="list" id="list" aria-label="Các case"></nav>
+    <section class="detail" id="detail" aria-live="polite"></section>
+  </div>
+</main>
+
+<script>
+const DATA = /*__EVAL_DATA__*/null;
+const runs = DATA.runs;
+const cases = new Map(DATA.cases.map((c) => [c.id, c]));
+const state = { a: 0, b: runs.length > 1 ? 1 : -1, filter: "all", selected: null };
+
+const $ = (id) => document.getElementById(id);
+function el(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value);
+  }
+  for (const child of children.flat()) if (child != null && child !== false) node.append(child instanceof Node ? child : String(child));
+  return node;
+}
+const fmtTime = (iso) => new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
+const runLabel = (run) => `${fmtTime(run.ranAt)} · ${run.summary.passed}/${run.summary.cases} đạt · judge ${run.models.judge}`;
+const resultOf = (runIndex, id) => (runIndex < 0 ? null : runs[runIndex].results.find((r) => r.id === id) || null);
+
+function verdict(result) {
+  if (!result) return el("span", { class: "badge none" }, "– Không chạy");
+  if (result.error) return el("span", { class: "badge warn" }, "⚠ Lỗi chạy");
+  return result.pass ? el("span", { class: "badge pass" }, "✓ Đạt") : el("span", { class: "badge fail" }, "✗ Trượt");
+}
+
+function change(a, b) {
+  if (!a || !b) return null;
+  if (a.pass && !b.pass) return el("span", { class: "badge pass" }, "↑ Đã sửa");
+  if (!a.pass && b.pass) return el("span", { class: "badge fail" }, "↓ Hỏng thêm");
+  return null;
+}
+
+function failedNames(result) {
+  if (!result) return [];
+  if (result.error) return ["lỗi chạy"];
+  const names = result.checks.filter((c) => !c.pass).map((c) => c.name);
+  if (result.judge) for (const key of ["level", "tone", "faithful", "caseExpectation"]) if (!result.judge[key].pass) names.push(`judge.${key}`);
+  return names;
+}
+
+function fillSelects() {
+  const a = $("runA"), b = $("runB");
+  a.replaceChildren(...runs.map((run, i) => el("option", { value: i }, runLabel(run))));
+  b.replaceChildren(el("option", { value: -1 }, "Không so sánh"), ...runs.map((run, i) => el("option", { value: i }, runLabel(run))));
+  a.value = state.a; b.value = state.b;
+  a.onchange = () => { state.a = Number(a.value); render(); };
+  b.onchange = () => { state.b = Number(b.value); render(); };
+  for (const button of document.querySelectorAll("[data-filter]")) {
+    button.onclick = () => {
+      state.filter = button.dataset.filter;
+      for (const other of document.querySelectorAll("[data-filter]")) other.setAttribute("aria-pressed", String(other === button));
+      render();
+    };
+  }
+}
+
+function summaryCard(title, runIndex) {
+  if (runIndex < 0) return null;
+  const run = runs[runIndex];
+  const latencies = run.results.filter((r) => r.latencyMs).map((r) => r.latencyMs);
+  const avg = latencies.length ? Math.round(latencies.reduce((s, v) => s + v, 0) / latencies.length / 100) / 10 : null;
+  return el("div", { class: "card" },
+    el("div", { class: "meta" }, title),
+    el("div", { class: "big" }, `${run.summary.passed}/${run.summary.cases} đạt`),
+    el("div", { class: "meta" }, `${fmtTime(run.ranAt)}${avg != null ? ` · sinh trung bình ${avg} s` : ""}`),
+    el("div", { class: "meta" }, `passage ${run.models.passage} · metadata ${run.models.metadata} · judge ${run.models.judge}`),
+    el("div", { class: "meta" }, run.file),
+  );
+}
+
+function caseIds() {
+  const ids = new Set(runs[state.a].results.map((r) => r.id));
+  if (state.b >= 0) for (const r of runs[state.b].results) ids.add(r.id);
+  return [...ids].sort();
+}
+
+function render() {
+  const cards = [summaryCard("Run chính", state.a), summaryCard("So với", state.b)].filter(Boolean);
+  const judgeA = runs[state.a].models.judge, judgeB = state.b >= 0 ? runs[state.b].models.judge : judgeA;
+  if (judgeA !== judgeB) {
+    cards.push(el("p", { class: "badge warn", style: "grid-column: 1 / -1; justify-self: start; white-space: normal" },
+      `⚠ Hai run dùng judge khác nhau (${judgeA} và ${judgeB}): thay đổi ở phần judge có thể do judge, không phải do prompt.`));
+  }
+  $("cards").replaceChildren(...cards);
+
+  const ids = caseIds().filter((id) => {
+    const a = resultOf(state.a, id), b = resultOf(state.b, id);
+    if (state.filter === "changed") return change(a, b) !== null;
+    if (state.filter === "failing") return a && !a.pass;
+    return true;
+  });
+  if (!ids.includes(state.selected)) state.selected = ids[0] ?? null;
+
+  $("list").replaceChildren(...(ids.length ? ids.map((id) => {
+    const a = resultOf(state.a, id), b = resultOf(state.b, id);
+    const why = failedNames(a);
+    return el("button", { class: "row", type: "button", "aria-current": String(id === state.selected), onclick: () => { state.selected = id; render(); } },
+      el("span", { class: "id" }, id),
+      el("span", { class: "tags" }, verdict(a), change(a, b)),
+      why.length ? el("span", { class: "why" }, why.join(", ")) : null,
+    );
+  }) : [el("p", { class: "empty" }, "Không có case nào khớp bộ lọc.")]));
+
+  renderDetail();
+}
+
+function sourceColumn(testCase, id) {
+  if (!testCase) return el("div", { class: "col" }, el("h2", {}, "Nguồn"), el("p", { class: "empty" }, `Không còn file case ${id}.json.`));
+  const o = testCase.options, x = testCase.expect;
+  return el("div", { class: "col" },
+    el("h2", {}, "Nguồn (bản hiện tại)"),
+    el("p", { class: "kv" }, el("b", {}, "Loại: "), testCase.sourceType, " · ", el("b", {}, "Tiêu đề: "), testCase.title || "–"),
+    el("p", { class: "kv" }, el("b", {}, "Tuỳ chọn: "), `level ${o.targetLevel}, tone ${o.tone}, fidelity ${o.fidelity}, ~${o.targetWords} từ`),
+    el("p", { class: "kv" }, el("b", {}, "Phải giữ: "), x.mustKeep.join(" · ") || "–"),
+    el("p", { class: "kv" }, el("b", {}, "Không được có: "), x.mustNotContain.join(" · ") || "–"),
+    x.length ? el("p", { class: "kv" }, el("b", {}, "Độ dài: "), `${x.length.min}-${x.length.max} từ`) : null,
+    x.allowedCefr ? el("p", { class: "kv" }, el("b", {}, "Nhãn CEFR cho phép: "), x.allowedCefr.join("/")) : null,
+    el("p", { class: "kv" }, el("b", {}, "Kỳ vọng cho judge: "), x.judge),
+    el("h3", {}, "Văn bản nguồn"),
+    el("div", { class: "text" }, testCase.text),
+  );
+}
+
+function outputColumn(title, runIndex, id) {
+  if (runIndex < 0) return null;
+  const r = resultOf(runIndex, id);
+  const head = el("h2", {}, title, " ", verdict(r));
+  if (!r) return el("div", { class: "col" }, head, el("p", { class: "empty" }, "Run này không có case này."));
+  const judgeItems = r.judge ? ["level", "tone", "faithful", "caseExpectation"].map((key) =>
+    el("li", {}, el("span", { class: `badge ${r.judge[key].pass ? "pass" : "fail"}` }, r.judge[key].pass ? "✓" : "✗"),
+      el("span", {}, el("b", {}, key), el("div", { class: "reason" }, r.judge[key].reason)))) : [];
+  return el("div", { class: "col" },
+    head,
+    el("p", { class: "kv" }, `${r.words} từ · ${(r.latencyMs / 1000).toFixed(1)} s · nhãn ${r.cefrLabel ?? "–"}${r.judge ? ` · judge ước lượng ${r.judge.estimatedCefr}` : ""}`),
+    r.error ? el("p", { class: "error" }, r.error) : null,
+    el("h3", {}, "Kiểm tra bằng code"),
+    el("ul", { class: "checks" }, ...r.checks.map((c) =>
+      el("li", {}, el("span", { class: `badge ${c.pass ? "pass" : "fail"}` }, c.pass ? "✓" : "✗"), el("span", {}, el("b", {}, c.name), " ", el("span", { class: "reason" }, c.detail))))),
+    r.judge ? el("h3", {}, "Judge") : null,
+    r.judge ? el("ul", { class: "checks" }, ...judgeItems) : null,
+    el("h3", {}, "Output"),
+    el("div", { class: "text" }, r.output ?? "(không có output)"),
+  );
+}
+
+function renderDetail() {
+  const id = state.selected;
+  if (!id) { $("detail").replaceChildren(el("p", { class: "empty" }, "Chọn một case.")); return; }
+  const testCase = cases.get(id);
+  const columns = [sourceColumn(testCase, id), outputColumn("Run chính", state.a, id), outputColumn("So với", state.b, id)].filter(Boolean);
+  const cols = el("div", { class: "cols" }, ...columns);
+  cols.style.setProperty("--n", columns.length);
+  $("detail").replaceChildren(
+    el("h2", {}, id),
+    testCase ? el("p", { class: "sub" }, testCase.note) : null,
+    cols,
+  );
+}
+
+$("built").textContent = runs.length
+  ? `${runs.length} lần chạy · trang tạo lúc ${fmtTime(DATA.builtAt)}`
+  : "Chưa có lần chạy nào. Chạy pnpm eval trước.";
+if (runs.length) { fillSelects(); render(); }
+</script>
+</body>
+</html>
