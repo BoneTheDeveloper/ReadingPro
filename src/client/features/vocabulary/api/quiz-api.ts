@@ -26,7 +26,7 @@ export const quizQueries = {
     queryOptions({
       queryKey: [...quizQueries.all(), "list"] as const,
       queryFn: enabled
-        ? ({ signal }) => fetchJson("/api/vocabulary-quiz", QuizSummarySchema.array(), { signal })
+        ? ({ signal }) => fetchJson("/api/vocabulary-quizzes", QuizSummarySchema.array(), { signal })
         : skipToken,
       refetchInterval: (query) => (query.state.data?.some((q) => q.status === "PENDING") ? POLL_MS : false),
       refetchIntervalInBackground: true,
@@ -35,7 +35,7 @@ export const quizQueries = {
   detail: (id: string) =>
     queryOptions({
       queryKey: [...quizQueries.all(), "detail", id] as const,
-      queryFn: ({ signal }) => fetchJson(`/api/vocabulary-quiz/${id}`, QuizDetailSchema, { signal }),
+      queryFn: ({ signal }) => fetchJson(`/api/vocabulary-quizzes/${id}`, QuizDetailSchema, { signal }),
       refetchInterval: (query) => (query.state.data?.status === "PENDING" ? POLL_MS : false),
     }),
 };
@@ -48,7 +48,7 @@ export function useCreateQuizMutation() {
     // The dialog shows the failure itself.
     meta: { silent: true },
     mutationFn: (input: QuizCreateInput) =>
-      fetchJson("/api/vocabulary-quiz", QuizSummarySchema, {
+      fetchJson("/api/vocabulary-quizzes", QuizSummarySchema, {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),
@@ -65,7 +65,7 @@ export function useRetryQuizMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "quiz", "retry"] as const,
     mutationFn: (id: string) =>
-      fetchJson(`/api/vocabulary-quiz/${id}/retry`, QuizSummarySchema, { method: "POST" }),
+      fetchJson(`/api/vocabulary-quizzes/${id}/retry`, QuizSummarySchema, { method: "POST" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: quizQueries.all() }),
     onSettled: refresh,
   });
@@ -76,8 +76,8 @@ export function useSaveQuizProgressMutation(id: string) {
   return useMutation({
     mutationKey: ["vocabulary", "quiz", "progress", id] as const,
     mutationFn: (answers: number[]) =>
-      fetchJson(`/api/vocabulary-quiz/${id}/progress`, z.void(), {
-        method: "PUT",
+      fetchJson(`/api/vocabulary-quizzes/${id}/progress`, z.void(), {
+        method: "PATCH",
         headers: JSON_HEADERS,
         body: JSON.stringify({ answers }),
       }),
@@ -90,7 +90,7 @@ export function useApplyQuizMutation(id: string) {
   return useMutation({
     mutationKey: ["vocabulary", "quiz", "apply", id] as const,
     mutationFn: (input: QuizApplyInput) =>
-      fetchJson(`/api/vocabulary-quiz/${id}/apply`, QuizApplyResponseSchema, {
+      fetchJson(`/api/vocabulary-quizzes/${id}/apply`, QuizApplyResponseSchema, {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),

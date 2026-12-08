@@ -29,7 +29,7 @@ export function useCreateVocabularyMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "create"] as const,
     mutationFn: (input: VocabularyInput) =>
-      fetchJson("/api/vocabulary", VocabularyItemSchema, {
+      fetchJson("/api/vocabulary-items", VocabularyItemSchema, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
@@ -53,7 +53,7 @@ export function useImportVocabularyMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "import"] as const,
     mutationFn: (input: VocabularyImportInput) =>
-      fetchJson("/api/vocabulary/import", VocabularyImportResultSchema, {
+      fetchJson("/api/vocabulary-items/import", VocabularyImportResultSchema, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
@@ -67,7 +67,7 @@ export function useUpdateVocabularyMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "update"] as const,
     mutationFn: ({ id, ...input }: { id: string } & VocabularyUpdateInput) =>
-      fetchJson(`/api/vocabulary/${id}`, VocabularyItemSchema, {
+      fetchJson(`/api/vocabulary-items/${id}`, VocabularyItemSchema, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(VocabularyUpdateInputSchema.parse(input)),
@@ -82,7 +82,7 @@ export function useUpdateStudySettingsMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "settings", "update"] as const,
     mutationFn: (input: StudySettingsUpdate) =>
-      fetchJson("/api/vocabulary/settings", StudySettingsSchema, {
+      fetchJson("/api/vocabulary-items/settings", StudySettingsSchema, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),

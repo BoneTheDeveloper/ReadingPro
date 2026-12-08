@@ -18,7 +18,7 @@ export const vocabularyQueries = {
     queryOptions({
       queryKey: [...vocabularyQueries.all(), "list"] as const,
       queryFn: ({ signal }) =>
-        fetchJson("/api/vocabulary", VocabularyListResponseSchema, { signal }),
+        fetchJson("/api/vocabulary-items", VocabularyListResponseSchema, { signal }),
     }),
 
   stats: ({ added, reviews, year }: StatsParams) =>
@@ -28,7 +28,7 @@ export const vocabularyQueries = {
       placeholderData: keepPreviousData,
       queryFn: ({ signal }) => {
         const params = new URLSearchParams({ added, reviews, ...(year && { year: String(year) }) });
-        return fetchJson(`/api/vocabulary/stats?${params}`, VocabularyStatsSchema, { signal });
+        return fetchJson(`/api/vocabulary-items/stats?${params}`, VocabularyStatsSchema, { signal });
       },
     }),
 
@@ -36,7 +36,7 @@ export const vocabularyQueries = {
     queryOptions({
       queryKey: [...vocabularyQueries.all(), "settings"] as const,
       queryFn: ({ signal }) =>
-        fetchJson("/api/vocabulary/settings", StudySettingsSchema, { signal }),
+        fetchJson("/api/vocabulary-items/settings", StudySettingsSchema, { signal }),
     }),
 
   /** What each rating would do to a card. */
@@ -46,7 +46,7 @@ export const vocabularyQueries = {
       // The intervals depend on the clock.
       staleTime: 0,
       queryFn: ({ signal }) =>
-        fetchJson(`/api/vocabulary/cards/${cardId}/preview`, CardPreviewResponseSchema, { signal }),
+        fetchJson(`/api/vocabulary-items/cards/${cardId}/preview`, CardPreviewResponseSchema, { signal }),
     }),
 };
 
@@ -55,7 +55,7 @@ export const vocabularySetQueries = {
     queryOptions({
       queryKey: [...vocabularyQueries.all(), "sets", "list"] as const,
       queryFn: ({ signal }) =>
-        fetchJson("/api/vocabulary-set", VocabularySetListResponseSchema, { signal }),
+        fetchJson("/api/vocabulary-sets", VocabularySetListResponseSchema, { signal }),
     }),
 };
 

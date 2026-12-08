@@ -15,7 +15,7 @@ const moreAction = async (page: Page, name: string | RegExp) => {
 };
 
 test("rates, undoes, buries, suspends and edits cards", async ({ page }) => {
-  for (const name of ["alpha", "bravo", "charlie"]) await post(page, "/api/vocabulary", word(name));
+  for (const name of ["alpha", "bravo", "charlie"]) await post(page, "/api/vocabulary-items", word(name));
   await page.goto("/review");
 
   await expect(term(page, "alpha")).toBeVisible();
@@ -44,7 +44,7 @@ test("rates, undoes, buries, suspends and edits cards", async ({ page }) => {
 });
 
 test("sets a due date, deletes with undo, and sums up the session", async ({ page }) => {
-  for (const name of ["alpha", "bravo"]) await post(page, "/api/vocabulary", word(name));
+  for (const name of ["alpha", "bravo"]) await post(page, "/api/vocabulary-items", word(name));
   await page.goto("/review");
 
   await moreAction(page, "Xoá");
@@ -62,7 +62,7 @@ test("sets a due date, deletes with undo, and sums up the session", async ({ pag
 });
 
 test("the daily settings change what waits today", async ({ page }) => {
-  for (const name of ["alpha", "bravo", "charlie"]) await post(page, "/api/vocabulary", word(name));
+  for (const name of ["alpha", "bravo", "charlie"]) await post(page, "/api/vocabulary-items", word(name));
   await page.goto("/vocabulary");
   await page.getByRole("button", { name: "Cài đặt" }).click();
   const dialog = page.getByRole("dialog");
@@ -75,9 +75,9 @@ test("the daily settings change what waits today", async ({ page }) => {
 });
 
 test("browses, edits and reschedules words, and the statistics follow", async ({ page }) => {
-  const deck = await post(page, "/api/vocabulary-set", { name: "Travel" });
-  await post(page, "/api/vocabulary", word("gate", deck.id));
-  await post(page, "/api/vocabulary", word("oven"));
+  const deck = await post(page, "/api/vocabulary-sets", { name: "Travel" });
+  await post(page, "/api/vocabulary-items", word("gate", deck.id));
+  await post(page, "/api/vocabulary-items", word("oven"));
   await page.goto("/vocabulary/browse");
 
   const list = page.getByRole("region", { name: "Danh sách từ" });
@@ -114,8 +114,8 @@ test("browses, edits and reschedules words, and the statistics follow", async ({
 });
 
 test("a word is one card, and a typing card checks the answer", async ({ page }) => {
-  await post(page, "/api/vocabulary", word("sun"));
-  await post(page, "/api/vocabulary", { ...word("moon"), noteType: "basic_typing" });
+  await post(page, "/api/vocabulary-items", word("sun"));
+  await post(page, "/api/vocabulary-items", { ...word("moon"), noteType: "basic_typing" });
   await page.goto("/review");
   await expect(page.getByLabel("Mới 2")).toBeVisible();
 

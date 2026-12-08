@@ -19,7 +19,7 @@ export const wordLookupQueries = {
         passageId === null
           ? skipToken
           : ({ signal }) =>
-              fetchJson(`/api/word-lookup?passageId=${passageId}`, WordLookupListResponseSchema, { signal }),
+              fetchJson(`/api/word-lookups?passageId=${passageId}`, WordLookupListResponseSchema, { signal }),
     }),
 
   /** A stored row with its entries resolved again. */
@@ -29,7 +29,7 @@ export const wordLookupQueries = {
       queryFn:
         lookupId === null
           ? skipToken
-          : ({ signal }) => fetchJson(`/api/word-lookup/${lookupId}`, WordLookupResultSchema, { signal }),
+          : ({ signal }) => fetchJson(`/api/word-lookups/${lookupId}`, WordLookupResultSchema, { signal }),
     }),
 
   /**
@@ -46,7 +46,7 @@ export const wordLookupQueries = {
       // No abort signal: a write is not worth cancelling, and a cancelled
       // request would be sent again when the view remounts.
       queryFn: async (): Promise<WordLookupResult> => {
-        const result = await fetchJson("/api/word-lookup", WordLookupResultSchema, {
+        const result = await fetchJson("/api/word-lookups", WordLookupResultSchema, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ passageId, word, ...(context ? { context } : {}) }),

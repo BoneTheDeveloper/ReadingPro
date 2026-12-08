@@ -29,7 +29,7 @@ export const quizRoutes = new Hono<AuthEnv>()
   .get("/:id", validate("param", QuizIdParamSchema), async (c) => {
     return c.json(await getQuizForUser(c.var.user.id, c.req.valid("param").id));
   })
-  .put("/:id/progress", validate("param", QuizIdParamSchema), validate("json", QuizProgressInputSchema), async (c) => {
+  .patch("/:id/progress", validate("param", QuizIdParamSchema), validate("json", QuizProgressInputSchema), async (c) => {
     await saveQuizProgressForUser(c.var.user.id, c.req.valid("param").id, c.req.valid("json"));
     return c.body(null, 204);
   })

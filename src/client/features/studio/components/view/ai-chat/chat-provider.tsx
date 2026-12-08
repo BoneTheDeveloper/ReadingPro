@@ -47,7 +47,7 @@ export function ChatProvider({
         chatRef.current = new Chat({
           id: passageId,
           messages: initialMessages,
-          transport: new DefaultChatTransport({ api: "/api/ai-chat" }),
+          transport: new DefaultChatTransport({ api: "/api/chat-messages" }),
           // Keeps the cached history in step with the conversation, so coming
           // back to this passage later seeds the latest turns, not a stale copy.
           onFinish: ({ messages }) => {

@@ -21,7 +21,7 @@ export function useCreatePassageMutation() {
     // The upload modal reports failures itself.
     meta: { silent: true },
     mutationFn: (input: CreatePassageInput) =>
-      fetchJson("/api/passage", passageSchema, {
+      fetchJson("/api/passages", passageSchema, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
@@ -48,7 +48,7 @@ export function useDeletePassageMutation() {
 
   return useMutation({
     mutationFn: (passageId: string) =>
-      fetchJson(`/api/passage/${passageId}`, z.void(), { method: "DELETE" }),
+      fetchJson(`/api/passages/${passageId}`, z.void(), { method: "DELETE" }),
 
     onMutate: async (passageId) => {
       await queryClient.cancelQueries({ queryKey: listKey });
