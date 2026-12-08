@@ -59,6 +59,23 @@ export default defineConfig([
       }],
     },
   },
+  // A module's index.ts is its API for other modules. Only the app mounts
+  // routes, so route files (and the auth code behind them) stay out of
+  // everything else, including the workflow step bundles.
+  {
+    files: ["src/server/app.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@/client/*"],
+          message: "Server code must not import client modules; move shared code to src/shared.",
+        }, {
+          regex: "^@/server/modules/[^/]+/(?!(?:.+/)?[^/]+-routes$)",
+          message: "Import a server module through its index.ts; only route files may be imported directly here.",
+        }],
+      }],
+    },
+  },
   {
     files: ["src/shared/**/*.ts"],
     rules: {
