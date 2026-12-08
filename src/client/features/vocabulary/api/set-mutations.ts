@@ -22,7 +22,7 @@ export function useCreateVocabularySetMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "sets", "create"] as const,
     mutationFn: (input: VocabularySetCreateInput) =>
-      fetchJson("/api/vocabulary-set", VocabularySetSchema, {
+      fetchJson("/api/vocabulary-sets", VocabularySetSchema, {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),
@@ -35,7 +35,7 @@ export function useUpdateVocabularySetMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "sets", "update"] as const,
     mutationFn: ({ id, ...input }: { id: string } & VocabularySetUpdateInput) =>
-      fetchJson(`/api/vocabulary-set/${id}`, VocabularySetUpdateResponseSchema, {
+      fetchJson(`/api/vocabulary-sets/${id}`, VocabularySetUpdateResponseSchema, {
         method: "PATCH",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),
@@ -48,7 +48,7 @@ export function useDeleteVocabularySetMutation() {
   return useMutation({
     mutationKey: ["vocabulary", "sets", "delete"] as const,
     mutationFn: (id: string) =>
-      fetchJson(`/api/vocabulary-set/${id}`, VocabularySetDeleteResponseSchema, { method: "DELETE" }),
+      fetchJson(`/api/vocabulary-sets/${id}`, VocabularySetDeleteResponseSchema, { method: "DELETE" }),
     onSuccess: useInvalidateVocabulary(),
   });
 }

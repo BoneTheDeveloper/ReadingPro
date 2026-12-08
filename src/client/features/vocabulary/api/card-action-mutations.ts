@@ -32,14 +32,14 @@ export type CardTarget = { cardId: string; itemId: string };
 export async function sendCardAction({ cardId, itemId }: CardTarget, action: CardAction): Promise<string | null> {
   if (action.type === "delete") {
     if (!action.sessionId) {
-      await fetchJson(`/api/vocabulary/${itemId}`, z.void(), { method: "DELETE" });
+      await fetchJson(`/api/vocabulary-items/${itemId}`, z.void(), { method: "DELETE" });
       return null;
     }
-    const url = `/api/vocabulary/${itemId}?sessionId=${action.sessionId}&cardId=${cardId}`;
+    const url = `/api/vocabulary-items/${itemId}?sessionId=${action.sessionId}&cardId=${cardId}`;
     return (await fetchJson(url, CardDeleteResponseSchema, { method: "DELETE" })).undoId;
   }
   const { type, ...body } = action;
-  return (await fetchJson(`/api/vocabulary/cards/${cardId}/${type}`, CardActionResponseSchema, post(body)))
+  return (await fetchJson(`/api/vocabulary-items/cards/${cardId}/${type}`, CardActionResponseSchema, post(body)))
     .undoId;
 }
 

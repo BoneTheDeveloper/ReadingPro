@@ -106,12 +106,12 @@ describe("word lookup service", () => {
   });
 });
 
-describe("/api/word-lookup", () => {
+describe("/api/word-lookups", () => {
   it.each([
-    ["POST", "/api/word-lookup"],
-    ["GET", "/api/word-lookup?passageId=00000000-0000-0000-0000-000000000000"],
-    ["GET", "/api/word-lookup/00000000-0000-0000-0000-000000000000"],
-    ["DELETE", "/api/word-lookup/00000000-0000-0000-0000-000000000000"],
+    ["POST", "/api/word-lookups"],
+    ["GET", "/api/word-lookups?passageId=00000000-0000-0000-0000-000000000000"],
+    ["GET", "/api/word-lookups/00000000-0000-0000-0000-000000000000"],
+    ["DELETE", "/api/word-lookups/00000000-0000-0000-0000-000000000000"],
   ])("%s %s needs a session", async (method, path) => {
     const res = await app.request(path, { method });
     expect(res.status).toBe(401);

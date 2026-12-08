@@ -18,14 +18,19 @@ import {
 import type { AuthEnv } from "@/server/env";
 
 const ArtifactIdParamSchema = z.object({ id: z.uuid() });
-const CreateQuestionInputSchema = z.object({
-  passageId: z.uuid(),
-  options: questionGenerationOptionsSchema.default(questionGenerationOptionsSchema.parse({})),
-});
-const CreateFlashcardInputSchema = z.object({
-  passageId: z.uuid(),
-  options: flashcardGenerationOptionsSchema.default(flashcardGenerationOptionsSchema.parse({})),
-});
+/** One resource, two kinds: `type` decides which options apply. */
+const CreateArtifactInputSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal(StudioArtifactType.QUESTION),
+    passageId: z.uuid(),
+    options: questionGenerationOptionsSchema.default(questionGenerationOptionsSchema.parse({})),
+  }),
+  z.object({
+    type: z.literal(StudioArtifactType.FLASHCARD),
+    passageId: z.uuid(),
+    options: flashcardGenerationOptionsSchema.default(flashcardGenerationOptionsSchema.parse({})),
+  }),
+]);
 
 export const artifactRoutes = new Hono<AuthEnv>()
   .use(requireSession)
@@ -35,14 +40,9 @@ export const artifactRoutes = new Hono<AuthEnv>()
 
     return c.json(await listArtifactsForUser(c.var.user.id, passageId));
   })
-  .post("/flashcard", validate("json", CreateFlashcardInputSchema), async (c) => {
-    const { passageId, options } = c.req.valid("json");
-    const artifact = await requestArtifactForUser(c.var.user.id, passageId, StudioArtifactType.FLASHCARD, options);
-    return c.json({ artifact }, 201);
-  })
-  .post("/question", validate("json", CreateQuestionInputSchema), async (c) => {
-    const { passageId, options } = c.req.valid("json");
-    const artifact = await requestArtifactForUser(c.var.user.id, passageId, StudioArtifactType.QUESTION, options);
+  .post("/", validate("json", CreateArtifactInputSchema), async (c) => {
+    const { type, passageId, options } = c.req.valid("json");
+    const artifact = await requestArtifactForUser(c.var.user.id, passageId, type, options);
     return c.json({ artifact }, 201);
   })
   .get("/:id", validate("param", ArtifactIdParamSchema), async (c) => {

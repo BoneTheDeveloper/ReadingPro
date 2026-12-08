@@ -17,7 +17,7 @@ const menu = async (page: Page, button: string, item: string) => {
 };
 
 test("a duplicate save warns, then saves a second copy when asked", async ({ page }) => {
-  await post(page, "/api/vocabulary", word("harbour"));
+  await post(page, "/api/vocabulary-items", word("harbour"));
   await page.goto("/vocabulary");
   await menu(page, "Thêm", "Thêm từ");
   const dialog = page.getByRole("dialog");
@@ -53,7 +53,7 @@ test("creates, renames and deletes a deck", async ({ page }) => {
 });
 
 test("deleting every deck leaves an empty default one", async ({ page }) => {
-  await post(page, "/api/vocabulary", word("harbour"));
+  await post(page, "/api/vocabulary-items", word("harbour"));
   await page.goto("/vocabulary");
   await expect(row(page, "Mặc định")).toContainText("1");
   await expect(page.getByRole("link", { name: "Học tất cả" })).toHaveCount(0);
@@ -89,7 +89,7 @@ test("imports nested deck names as flat ones and exports one deck", async ({ pag
 });
 
 test("the picked set survives tapping another meaning", async ({ page }) => {
-  await post(page, "/api/vocabulary-set", { name: "Picked" });
+  await post(page, "/api/vocabulary-sets", { name: "Picked" });
   await openStudy(page);
   await translateWord(page, "running");
   await page.getByRole("tab", { name: /^run\s*· dạng gốc/ }).click();

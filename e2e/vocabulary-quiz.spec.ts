@@ -61,7 +61,7 @@ test("creating a quiz returns at once and it shows as being written", async ({ p
   await signIn(page, TEST_ACCOUNTS.pro);
   const itemIds: string[] = [];
   for (const term of ["gate", "ticket", "oven", "recipe"]) {
-    itemIds.push((await post(page, "/api/vocabulary", wordInput(term))).id);
+    itemIds.push((await post(page, "/api/vocabulary-items", wordInput(term))).id);
   }
   await markLearned(itemIds);
 
@@ -81,7 +81,7 @@ test("Pro takes a ready quiz, resumes it, and sends a missed word back to relear
   await signIn(page, TEST_ACCOUNTS.pro);
   const words = ["gate", "ticket", "oven", "recipe"];
   const itemIds: string[] = [];
-  for (const term of words) itemIds.push((await post(page, "/api/vocabulary", wordInput(term))).id);
+  for (const term of words) itemIds.push((await post(page, "/api/vocabulary-items", wordInput(term))).id);
   const cardIds = await markLearned(itemIds);
   await insertReadyQuiz(
     TEST_ACCOUNTS.pro.email,
@@ -132,7 +132,7 @@ test("Pro takes a ready quiz, resumes it, and sends a missed word back to relear
 
 test("the quiz needs enough learned words", async ({ page }) => {
   await signIn(page, TEST_ACCOUNTS.pro);
-  await post(page, "/api/vocabulary", wordInput("lonely"));
+  await post(page, "/api/vocabulary-items", wordInput("lonely"));
 
   const dialog = await openQuiz(page);
   await dialog.getByRole("button", { name: "Tạo bài ôn" }).click();

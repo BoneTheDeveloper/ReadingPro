@@ -17,7 +17,7 @@ export const artifactQueries = {
           ? skipToken
           : ({ signal }) =>
               fetchJson(
-                `/api/artifact?passageId=${passageId}`,
+                `/api/artifacts?passageId=${passageId}`,
                 studioArtifactListItemSchema.array(),
                 { signal },
               ),
@@ -33,7 +33,7 @@ export const artifactQueries = {
         artifactId === null
           ? skipToken
           : ({ signal }) =>
-              fetchJson(`/api/artifact/${artifactId}`, studioArtifactSchema, { signal }),
+              fetchJson(`/api/artifacts/${artifactId}`, studioArtifactSchema, { signal }),
     }),
 };
 
@@ -48,7 +48,7 @@ export const chatQueries = {
           ? skipToken
           : async ({ signal }) => {
               const body = await fetchJson(
-                `/api/ai-chat?passageId=${passageId}`,
+                `/api/chat-messages?passageId=${passageId}`,
                 chatHistoryResponseSchema,
                 { signal },
               );

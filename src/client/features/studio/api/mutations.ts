@@ -28,10 +28,10 @@ export function useGenerateArtifactMutation(type: StudioArtifactType) {
   return useMutation({
     mutationKey: ["artifact", "generate", type],
     mutationFn: ({ passageId, options }: GenerateArtifactInput) =>
-      fetchJson(`/api/artifact/${type.toLowerCase()}`, generateArtifactResponseSchema, {
+      fetchJson("/api/artifacts", generateArtifactResponseSchema, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passageId, options }),
+        body: JSON.stringify({ type, passageId, options }),
       }),
 
     // Seed the list cache so the new PENDING row paints immediately. No
@@ -59,7 +59,7 @@ export function useRecordProgressMutation() {
   return useMutation({
     mutationFn: ({ artifactId, progress }: ProgressInput) =>
       fetchJson(
-        `/api/artifact/${artifactId}/progress`,
+        `/api/artifacts/${artifactId}/progress`,
         z.object({ success: z.boolean() }),
         {
           method: "PATCH",
@@ -88,10 +88,10 @@ export function useResetChatMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    // DELETE /api/ai-chat answers 204 No Content.
+    // DELETE /api/chat-messages answers 204 No Content.
     mutationFn: (passageId: string) =>
       fetchJson(
-        `/api/ai-chat?passageId=${encodeURIComponent(passageId)}`,
+        `/api/chat-messages?passageId=${encodeURIComponent(passageId)}`,
         z.void(),
         { method: "DELETE" },
       ),
@@ -115,7 +115,7 @@ export function useDeleteArtifactMutation() {
       artifactId: string;
       passageId: string;
     }) => {
-      await fetchJson(`/api/artifact/${artifactId}`, z.void(), { method: "DELETE" });
+      await fetchJson(`/api/artifacts/${artifactId}`, z.void(), { method: "DELETE" });
       return { artifactId, passageId };
     },
 

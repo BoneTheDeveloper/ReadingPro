@@ -11,7 +11,7 @@ export function useDeleteLookupMutation() {
 
   return useMutation({
     mutationFn: async ({ lookupId, passageId }: { lookupId: string; passageId: string }) => {
-      await fetchJson(`/api/word-lookup/${lookupId}`, z.void(), { method: "DELETE" });
+      await fetchJson(`/api/word-lookups/${lookupId}`, z.void(), { method: "DELETE" });
       return { lookupId, passageId };
     },
     onSuccess: ({ lookupId, passageId }) => {
