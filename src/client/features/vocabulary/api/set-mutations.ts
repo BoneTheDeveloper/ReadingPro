@@ -3,14 +3,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchJson } from "@/client/lib/api/fetch-json";
 import {
-  GeneratedDeckPreviewSchema,
-  GeneratedDeckResultSchema,
   VocabularySetDeleteResponseSchema,
   VocabularySetSchema,
   VocabularySetUpdateResponseSchema,
-  type GeneratedDeckConfirmInput,
   type VocabularySetCreateInput,
-  type VocabularySetGenerateInput,
   type VocabularySetUpdateInput,
 } from "@/shared/vocabulary/set-schema";
 import { vocabularyQueries } from "./queries";
@@ -27,34 +23,6 @@ export function useCreateVocabularySetMutation() {
     mutationKey: ["vocabulary", "sets", "create"] as const,
     mutationFn: (input: VocabularySetCreateInput) =>
       fetchJson("/api/vocabulary-set", VocabularySetSchema, {
-        method: "POST",
-        headers: JSON_HEADERS,
-        body: JSON.stringify(input),
-      }),
-    onSuccess: useInvalidateVocabulary(),
-  });
-}
-
-export function usePreviewGeneratedDeckMutation() {
-  return useMutation({
-    mutationKey: ["vocabulary", "sets", "generate", "preview"] as const,
-    // The dialog shows the failure itself, and ignores a request it cancelled.
-    meta: { silent: true },
-    mutationFn: ({ input, signal }: { input: VocabularySetGenerateInput; signal: AbortSignal }) =>
-      fetchJson("/api/vocabulary-set/generate/preview", GeneratedDeckPreviewSchema, {
-        method: "POST",
-        headers: JSON_HEADERS,
-        body: JSON.stringify(input),
-        signal,
-      }),
-  });
-}
-
-export function useConfirmGeneratedDeckMutation() {
-  return useMutation({
-    mutationKey: ["vocabulary", "sets", "generate", "confirm"] as const,
-    mutationFn: (input: GeneratedDeckConfirmInput) =>
-      fetchJson("/api/vocabulary-set/generate", GeneratedDeckResultSchema, {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify(input),

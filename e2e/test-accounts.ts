@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
 import { requireLocalDatabaseUrl } from "../src/server/lib/database-url.ts";
+import { seedTestVocabulary } from "./test-vocabulary.ts";
 
 /** Shared by every test account; local test data only, never a real credential. */
 export const TEST_PASSWORD = "e2e-pass-123";
@@ -38,8 +39,10 @@ const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
  * Recreates the test accounts from scratch: email-verified, with a password,
  * a username and the sample passages. Removing the old rows first cascades to
  * everything the last run left behind (lookups, saved words, sessions).
+ * `vocabulary` adds the sample decks and words for manual checks; browser
+ * tests leave it off and start from empty word lists.
  */
-export async function seedTestAccounts(): Promise<void> {
+export async function seedTestAccounts({ vocabulary = false } = {}): Promise<void> {
   const client = new pg.Client({ connectionString: requireLocalDatabaseUrl() });
   await client.connect();
   try {
@@ -69,6 +72,7 @@ export async function seedTestAccounts(): Promise<void> {
           [userId, passage.title, passage.content, wordCount(passage.content), index],
         );
       }
+      if (vocabulary) await seedTestVocabulary(client, userId);
     }
     await client.query("COMMIT");
   } catch (error) {

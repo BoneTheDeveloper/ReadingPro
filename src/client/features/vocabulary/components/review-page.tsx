@@ -356,7 +356,7 @@ export function ReviewPageClient({ setId }: { setId?: string }) {
         )}
 
         {!card ? (
-          <ReviewSummary deckName={deckName} results={study.results} dueTomorrow={dueTomorrow} />
+          <ReviewSummary deckName={deckName} setId={setId} results={study.results} dueTomorrow={dueTomorrow} />
         ) : (
           <div className="w-full max-w-[720px]">
             {draft ? (

@@ -2,26 +2,21 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/client/components/ui/input";
-import { useIsPro } from "@/client/features/subscription";
 import { errorText } from "@/client/lib/api/error-message";
 import { SET_NAME_MAX, SetNameSchema } from "@/shared/vocabulary/set-schema";
 import { NOTE_TYPES, type NoteType } from "@/shared/vocabulary/note-type";
 import { vocabularySetQueries } from "../api/queries";
 import { useCreateVocabularySetMutation } from "../api/set-mutations";
-import { GenerateDeckDialog } from "./generate-deck-dialog";
-import { CHECKBOX_CLASS, FIELD_LABEL, SELECT_CLASS } from "../lib/field-classes";
+import { FIELD_LABEL, SELECT_CLASS } from "../lib/field-classes";
 import { NOTE_TYPE_LABEL } from "../lib/note-type-labels";
 import { Modal, ModalActions } from "./modal";
 
-/** Creates an empty set; Pro can switch to the AI generator. */
+/** Creates an empty set. */
 export function CreateDeckDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
-  const [auto, setAuto] = useState(false);
   const [noteType, setNoteType] = useState<NoteType>("basic");
-  const isPro = useIsPro();
   const sets = useQuery(vocabularySetQueries.list()).data ?? [];
   const create = useCreateVocabularySetMutation();
 
@@ -33,19 +28,6 @@ export function CreateDeckDialog({ onClose }: { onClose: () => void }) {
     : name.trim() && !parsed.success
       ? errorText("set.name_has_separator")
       : null;
-
-  if (auto) {
-    return (
-      <GenerateDeckDialog
-        initialName={name}
-        onBack={(typed) => {
-          setName(typed);
-          setAuto(false);
-        }}
-        onClose={onClose}
-      />
-    );
-  }
 
   return (
     <Modal title="Tạo bộ" onClose={onClose}>
@@ -74,14 +56,7 @@ export function CreateDeckDialog({ onClose }: { onClose: () => void }) {
             {error}
           </p>
         )}
-        {!auto && <DefaultNoteTypeField value={noteType} onChange={setNoteType} />}
-        {isPro && (
-          <label className="flex items-center gap-2 text-sm font-semibold text-foreground cursor-pointer">
-            <input type="checkbox" className={CHECKBOX_CLASS} checked={auto} onChange={(e) => setAuto(e.target.checked)} />
-            <Sparkles className="size-3.5 text-primary" />
-            Tự động
-          </label>
-        )}
+        <DefaultNoteTypeField value={noteType} onChange={setNoteType} />
         <ModalActions confirm="Tạo" onClose={onClose} disabled={!parsed.success || taken} pending={create.isPending} />
       </form>
     </Modal>

@@ -10,7 +10,7 @@ export const METERED_FEATURES = [
   "artifact_generate",
   "chat_message",
   "ai_meaning",
-  "set_generate",
+  "review_quiz",
 ] as const;
 export type MeteredFeature = (typeof METERED_FEATURES)[number];
 
@@ -21,7 +21,7 @@ export const FEATURE_PERIOD: Record<MeteredFeature, QuotaPeriod> = {
   artifact_generate: "month",
   chat_message: "day",
   ai_meaning: "month",
-  set_generate: "month",
+  review_quiz: "month",
 };
 
 /** A limit of 0 means the feature is not part of the tier at all. */
@@ -31,14 +31,14 @@ export const PLAN_QUOTAS: Record<PlanTier, Record<MeteredFeature, number>> = {
     artifact_generate: 5,
     chat_message: 20,
     ai_meaning: 0,
-    set_generate: 0,
+    review_quiz: 0,
   },
   PRO: {
     passage_import: 200,
     artifact_generate: 100,
     chat_message: 200,
     ai_meaning: 500,
-    set_generate: 30,
+    review_quiz: 30,
   },
 };
 

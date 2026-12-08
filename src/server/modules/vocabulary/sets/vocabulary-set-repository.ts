@@ -213,45 +213,6 @@ export async function listItemsInSets(
   return rows;
 }
 
-/** Words of the set with a studied card due at `now` and not suspended, soonest due first. */
-export async function listDueItemIdsInSet(
-  userId: string,
-  setId: string,
-  now: Date,
-  limit: number,
-  db: Queryable = pool,
-): Promise<string[]> {
-  const { rows } = await db.query<{ id: string }>(
-    `SELECT i."id" FROM "VocabularyItem" i JOIN "VocabularyCard" c ON c."itemId" = i."id"
-     WHERE i."userId" = $1 AND i."vocabularySetId" = $2 AND c."status" <> 'NEW' AND c."dueAt" <= $3
-       AND NOT c."suspended"
-     GROUP BY i."id"
-     ORDER BY min(c."dueAt") ASC
-     LIMIT $4`,
-    [userId, setId, now, limit],
-  );
-  return rows.map((row) => row.id);
-}
-
-/** Words of the set never studied on any card and not suspended, oldest saved first. */
-export async function listNewItemIdsInSet(
-  userId: string,
-  setId: string,
-  limit: number,
-  db: Queryable = pool,
-): Promise<string[]> {
-  const { rows } = await db.query<{ id: string }>(
-    `SELECT i."id" FROM "VocabularyItem" i JOIN "VocabularyCard" c ON c."itemId" = i."id"
-     WHERE i."userId" = $1 AND i."vocabularySetId" = $2
-     GROUP BY i."id"
-     HAVING bool_and(c."status" = 'NEW') AND NOT bool_and(c."suspended")
-     ORDER BY i."createdAt" ASC
-     LIMIT $3`,
-    [userId, setId, limit],
-  );
-  return rows.map((row) => row.id);
-}
-
 /** Gives these words of the user one note type; each keeps its card and schedule. */
 export async function setItemsNoteType(
   userId: string,
