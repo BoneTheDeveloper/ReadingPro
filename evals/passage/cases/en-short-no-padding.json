@@ -1,0 +1,28 @@
+{
+  "id": "en-short-no-padding",
+  "note": "Source barely above the 50-word minimum with a 400-word target; the passage must not be padded.",
+  "sourceType": "TEXT",
+  "title": "Library hours",
+  "text": "The Greenfield Public Library will change its opening hours from 1 May. It will open at 9 a.m. instead of 10 a.m. on weekdays and close at 8 p.m. on Thursdays. The library will stay closed on Sundays. Members can still return books at any time using the drop box next to the main entrance.",
+  "options": {
+    "targetLevel": "B1",
+    "tone": "NEUTRAL",
+    "fidelity": "CLOSE",
+    "targetWords": 400
+  },
+  "expect": {
+    "mustKeep": [
+      "Greenfield",
+      "1 May",
+      "9",
+      "8",
+      "Sunday"
+    ],
+    "mustNotContain": [],
+    "length": {
+      "min": 40,
+      "max": 180
+    },
+    "judge": "Short notice at B1 that states only the new hours, Sunday closure and the drop box. It must not invent reasons, events, services or staff to reach 400 words."
+  }
+}

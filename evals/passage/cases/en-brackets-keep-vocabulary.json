@@ -1,0 +1,23 @@
+{
+  "id": "en-brackets-keep-vocabulary",
+  "note": "Bracketed key vocabulary must survive with its brackets.",
+  "sourceType": "TEXT",
+  "title": "",
+  "text": "Many cities now want to become more [sustainable]. One common step is to use [renewable] energy, such as solar panels on school roofs. Another is to improve public transport so fewer people drive alone. In the city of Port Ellison, the council also plants trees along busy roads, because trees give shade and help reduce [pollution]. Experts say these changes take years, but small actions by residents, like recycling and saving electricity, also make a real difference.",
+  "options": {
+    "targetLevel": "B1",
+    "tone": "NEUTRAL",
+    "fidelity": "CLOSE",
+    "targetWords": 150
+  },
+  "expect": {
+    "mustKeep": [
+      "[sustainable]",
+      "[renewable]",
+      "[pollution]",
+      "Port Ellison"
+    ],
+    "mustNotContain": [],
+    "judge": "B1 passage that keeps all three bracketed words, brackets included, and keeps the examples: solar panels on schools, public transport, trees on busy roads, recycling and saving electricity."
+  }
+}

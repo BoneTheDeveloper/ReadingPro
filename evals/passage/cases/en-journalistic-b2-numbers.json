@@ -1,0 +1,28 @@
+{
+  "id": "en-journalistic-b2-numbers",
+  "note": "Journalistic tone: most important facts first, all figures preserved.",
+  "sourceType": "TEXT",
+  "title": "",
+  "text": "After two years of planning, the Kestrel Valley rail line finally opened last Monday, and many locals say they are surprised by how popular it has been. On its first day, 4,200 passengers used the new trains. The line is 46 kilometres long and links six towns that previously had only an hourly bus. A single ticket costs 3 euros, and students travel for half price. The regional transport agency spent 610 million euros on the project, which was 12 percent over the original budget. The agency's director, Maria Lindqvist, said she expects daily use to reach 9,000 passengers by the end of next year.",
+  "options": {
+    "targetLevel": "B2",
+    "tone": "JOURNALISTIC",
+    "fidelity": "CLOSE",
+    "targetWords": 200
+  },
+  "expect": {
+    "mustKeep": [
+      "Kestrel Valley",
+      "4,200",
+      "46",
+      "six",
+      "3 euros",
+      "610 million",
+      "12 percent",
+      "Maria Lindqvist",
+      "9,000"
+    ],
+    "mustNotContain": [],
+    "judge": "B2 news style: the opening and first-day ridership come first, then the details. Every figure matches the source exactly; no figure is rounded, converted or invented."
+  }
+}

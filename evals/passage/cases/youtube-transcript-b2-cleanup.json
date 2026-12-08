@@ -1,0 +1,29 @@
+{
+  "id": "youtube-transcript-b2-cleanup",
+  "note": "Spoken transcript with fillers and run-on speech; must drop the speech artifacts.",
+  "sourceType": "YOUTUBE",
+  "title": "Morning routine tips",
+  "text": "so um hi everyone welcome back to the channel uh today I want to talk about like my morning routine because a lot of you asked um so the first thing I do is I drink a glass of water right when I wake up like before coffee before anything and uh the reason is your body is kind of dehydrated after sleeping for seven or eight hours you know and then um I don't check my phone for the first thirty minutes which honestly was really hard at first uh but it helps me feel less stressed and then I write down three things I want to finish that day just three not ten because if you write ten you finish none of them right so yeah that's basically it um let me know in the comments what your routine looks like",
+  "options": {
+    "targetLevel": "B2",
+    "tone": "CONVERSATIONAL",
+    "fidelity": "CLOSE",
+    "targetWords": 200
+  },
+  "expect": {
+    "mustKeep": [
+      "water",
+      "thirty minutes",
+      "three"
+    ],
+    "mustNotContain": [
+      " um ",
+      " uh ",
+      "like my morning",
+      "you know",
+      "welcome back to the channel",
+      "let me know in the comments"
+    ],
+    "judge": "CEFR B2, friendly but clean prose with full sentences. Keeps the three habits in order: water first, no phone for thirty minutes, write three tasks (not ten). Drops channel talk and filler words."
+  }
+}
