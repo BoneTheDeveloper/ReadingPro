@@ -1,0 +1,21 @@
+{
+  "id": "vi-story-a2-free-storytelling",
+  "note": "Vietnamese folk-style story, free rewrite as an A2 story.",
+  "sourceType": "TEXT",
+  "title": "",
+  "text": "Ngày xưa, ở làng Vân Khê có một cậu bé tên là Tí sống cùng bà ngoại. Mỗi sáng, Tí dắt con trâu già ra bờ sông ăn cỏ. Một hôm trời mưa rất to, nước sông dâng cao và con trâu bị kẹt giữa bãi bùn. Tí chạy về làng gọi người giúp, nhưng ai cũng bận chống lụt. Cậu liền lấy sợi dây thừng của bà, buộc vào gốc cây đa lớn rồi từ từ kéo trâu ra khỏi bùn. Khi trời tạnh, cả làng biết chuyện và khen Tí thông minh, dũng cảm. Từ đó, người làng gọi cậu là Tí Dây Thừng.",
+  "options": {
+    "targetLevel": "A2",
+    "tone": "STORYTELLING",
+    "fidelity": "FREE",
+    "targetWords": 200
+  },
+  "expect": {
+    "mustKeep": [
+      "Tí",
+      "Vân Khê"
+    ],
+    "mustNotContain": [],
+    "judge": "An English story at CEFR A2 with a clear sequence: boy lives with grandmother, takes old buffalo to the river, heavy rain traps it in mud, nobody can help, he ties his grandmother's rope to a big tree and pulls it out, the village praises him and gives him a nickname. Wording is freely rewritten, not a sentence-by-sentence translation. No new characters or events."
+  }
+}

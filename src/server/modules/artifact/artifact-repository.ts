@@ -123,3 +123,16 @@ export async function updateArtifactProgress(
   );
   return rows[0] ?? null;
 }
+
+/**
+ * Fails the user's artifacts among `ids` that are still PENDING, for runs that
+ * died or never started. An artifact that already completed keeps its content.
+ */
+export async function failPendingArtifacts(userId: string, ids: string[], db: Queryable = pool): Promise<void> {
+  if (ids.length === 0) return;
+  await db.query(
+    `UPDATE "StudioArtifact" SET "status" = 'FAILED'
+     WHERE "userId" = $1 AND "id" = ANY($2::uuid[]) AND "status" = 'PENDING'`,
+    [userId, ids],
+  );
+}

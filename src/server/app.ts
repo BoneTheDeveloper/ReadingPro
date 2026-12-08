@@ -3,14 +3,17 @@ import { requestId } from "hono/request-id";
 import { auth } from "@/server/modules/auth";
 import { requestContext } from "@/server/middleware/request-context";
 import { AppError, onError } from "@/server/lib/errors";
-import { passageRoutes } from "@/server/modules/passage";
-import { artifactRoutes } from "@/server/modules/artifact";
-import { quizRoutes, reviewRoutes, vocabularyRoutes, vocabularySetRoutes } from "@/server/modules/vocabulary";
-import { translateRoutes } from "@/server/modules/translate";
-import { chatRoutes } from "@/server/modules/chat";
-import { wordLookupRoutes } from "@/server/modules/word-lookup";
-import { pronunciationRoutes } from "@/server/modules/pronunciation";
-import { sepayWebhookRoutes, subscriptionRoutes } from "@/server/modules/subscription";
+import { passageRoutes } from "@/server/modules/passage/passage-routes";
+import { artifactRoutes } from "@/server/modules/artifact/artifact-routes";
+import { vocabularyRoutes } from "@/server/modules/vocabulary/items/vocabulary-item-routes";
+import { vocabularySetRoutes } from "@/server/modules/vocabulary/sets/vocabulary-set-routes";
+import { reviewRoutes } from "@/server/modules/vocabulary/review/review-routes";
+import { quizRoutes } from "@/server/modules/vocabulary/quiz/quiz-routes";
+import { translateRoutes } from "@/server/modules/translate/translate-routes";
+import { chatRoutes } from "@/server/modules/chat/chat-routes";
+import { wordLookupRoutes } from "@/server/modules/word-lookup/word-lookup-routes";
+import { pronunciationRoutes } from "@/server/modules/pronunciation/pronunciation-routes";
+import { sepayWebhookRoutes, subscriptionRoutes } from "@/server/modules/subscription/subscription-routes";
 import type { AppEnv } from "@/server/env";
 
 // Session checks live on each module's router, never here, so /auth/* stays public.

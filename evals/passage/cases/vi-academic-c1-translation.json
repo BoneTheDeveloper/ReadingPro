@@ -1,0 +1,27 @@
+{
+  "id": "vi-academic-c1-translation",
+  "note": "Formal Vietnamese education text translated to C1 English with academic tone.",
+  "sourceType": "PDF",
+  "title": "",
+  "text": "Nghiên cứu do Viện Giáo dục Bình An thực hiện trên 1.200 học sinh trung học cho thấy việc đọc sách bằng tiếng Anh ít nhất 20 phút mỗi ngày có liên hệ với khả năng ghi nhớ từ vựng tốt hơn. Sau sáu tháng, nhóm học sinh đọc đều đặn ghi nhớ trung bình nhiều hơn 27% số từ mới so với nhóm đối chứng. Tuy vậy, các tác giả nhấn mạnh rằng nghiên cứu chỉ chỉ ra mối tương quan, chưa chứng minh quan hệ nhân quả, bởi học sinh có động lực học cao hơn có thể vừa đọc nhiều hơn vừa ghi nhớ tốt hơn. Nhóm nghiên cứu đề xuất các thí nghiệm có đối chứng ngẫu nhiên trong tương lai.",
+  "options": {
+    "targetLevel": "C1",
+    "tone": "ACADEMIC",
+    "fidelity": "CLOSE",
+    "targetWords": 200
+  },
+  "expect": {
+    "mustKeep": [
+      "Bình An",
+      "1,200|1200",
+      "20 minutes|twenty minutes",
+      "six months",
+      "27%|27 percent"
+    ],
+    "mustNotContain": [
+      "proves that",
+      "caused"
+    ],
+    "judge": "C1 academic English. Keeps the caveat that the study shows correlation, not causation, and the motivation explanation. Does not overstate the finding. Mentions randomised controlled trials as the proposed next step."
+  }
+}

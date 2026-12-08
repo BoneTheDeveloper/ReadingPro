@@ -3,16 +3,23 @@ import { MIN_SOURCE_WORDS, PLAN_PASSAGE_LIMITS, countWords } from "@/shared/plan
 import { passageGenerationOptionsSchema } from "@/shared/passage/schema";
 import { start } from "workflow/api";
 import { AppError } from "@/server/lib/errors";
-import type { CreatePassageInput, Passage } from "@/shared/passage/schema";
+import { failStaleAiJobs, launchAiJob } from "@/server/modules/ai-job";
+import type { CreatePassageInput, Passage, PassageListItem } from "@/shared/passage/schema";
 import {
   createPassageForUser,
   deletePassageForUser as deletePassageRow,
+  failPendingPassages,
   findPassageForUser,
+  listPassagesForUser as listPassageRows,
 } from "./passage-repository";
 import { requireTranscript } from "./ingestion/youtube-transcript";
 import { passageProcessingWorkflow } from "./workflow/index";
 
-export { listPassagesForUser } from "./passage-repository";
+/** Passages whose processing died without reaching its failure step are failed first. */
+export async function listPassagesForUser(userId: string): Promise<PassageListItem[]> {
+  await failPendingPassages(userId, await failStaleAiJobs(userId, "PASSAGE"));
+  return listPassageRows(userId);
+}
 
 /**
  * Saves the passage as PENDING and hands it to the processing workflow. A
@@ -47,7 +54,11 @@ export async function submitPassageForUser(
     youtubeUrl: input.sourceType === "YOUTUBE" ? input.youtubeUrl : null,
   });
 
-  await start(passageProcessingWorkflow, [{ passageId: passage.id, input: { ...input, options: clamped }, userId }]);
+  await launchAiJob(
+    { kind: "PASSAGE", entityId: passage.id, userId, quotaFeature: "passage_import" },
+    (jobId) => start(passageProcessingWorkflow, [{ passageId: passage.id, input: { ...input, options: clamped }, userId, jobId }]),
+    () => failPendingPassages(userId, [passage.id]),
+  );
 
   return passage;
 }

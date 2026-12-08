@@ -1,0 +1,27 @@
+{
+  "id": "en-auto-level-label",
+  "note": "AUTO level: no forced level, checks the default B1-B2 rewrite and the CEFR label from metadata.",
+  "sourceType": "TEXT",
+  "title": "",
+  "text": "Every autumn, millions of monarch butterflies fly from Canada and the northern United States to forests in central Mexico. The journey can be more than 4,000 kilometres long. No single butterfly makes the whole round trip: the insects that return north in spring are the grandchildren or great-grandchildren of those that left. Scientists believe the butterflies use the position of the sun and the Earth's magnetic field to find their way. In recent decades, the number of monarchs has fallen, partly because milkweed, the only plant their caterpillars eat, has become harder to find.",
+  "options": {
+    "targetLevel": "AUTO",
+    "tone": "NEUTRAL",
+    "fidelity": "CLOSE",
+    "targetWords": 200
+  },
+  "expect": {
+    "mustKeep": [
+      "monarch",
+      "Mexico",
+      "4,000",
+      "milkweed"
+    ],
+    "mustNotContain": [],
+    "allowedCefr": [
+      "B1",
+      "B2"
+    ],
+    "judge": "Readable at B1-B2. Keeps the multi-generation detail, the sun and magnetic field navigation, and milkweed as the reason numbers fell. The metadata CEFR label is B1 or B2."
+  }
+}

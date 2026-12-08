@@ -30,3 +30,6 @@
 # Playwright
 /test-results/
 /playwright-report/
+
+# Eval run reports
+/evals/results/

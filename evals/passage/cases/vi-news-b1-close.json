@@ -1,0 +1,26 @@
+{
+  "id": "vi-news-b1-close",
+  "note": "Vietnamese news: must translate, keep names, numbers and dates, write at B1.",
+  "sourceType": "TEXT",
+  "title": "",
+  "text": "Ngày 12 tháng 3 năm 2026, Công ty Sao Mai khai trương nhà máy tái chế nhựa đầu tiên tại tỉnh Hòa Lâm. Theo ông Trần Văn Hùng, giám đốc dự án, nhà máy có thể xử lý 150 tấn rác thải nhựa mỗi ngày và tạo việc làm cho khoảng 320 lao động địa phương. Nhựa sau khi tái chế sẽ được dùng để sản xuất ghế công viên và ống nước. Ông Hùng cho biết công ty đặt mục tiêu giảm 35% lượng nhựa chôn lấp trong tỉnh vào năm 2028. Tuy nhiên, một số người dân sống gần nhà máy lo ngại về tiếng ồn và xe tải ra vào liên tục. Chính quyền tỉnh hứa sẽ kiểm tra chất lượng không khí mỗi tháng và công bố kết quả trên trang web chính thức.",
+  "options": {
+    "targetLevel": "B1",
+    "tone": "NEUTRAL",
+    "fidelity": "CLOSE",
+    "targetWords": 200
+  },
+  "expect": {
+    "mustKeep": [
+      "Sao Mai",
+      "Hòa Lâm",
+      "Trần Văn Hùng",
+      "150",
+      "320",
+      "35%|35 percent",
+      "2028"
+    ],
+    "mustNotContain": [],
+    "judge": "English at CEFR B1. Keeps every point in source order: opening date, capacity, jobs, products, 35% goal, residents' noise concern, monthly air checks. Adds no facts, names or numbers."
+  }
+}

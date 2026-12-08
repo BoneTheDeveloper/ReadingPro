@@ -1,0 +1,29 @@
+{
+  "id": "en-tech-c1-academic",
+  "note": "Plain English blog text raised to C1 academic tone.",
+  "sourceType": "TEXT",
+  "title": "",
+  "text": "Lots of small shops in the town of Brenford started using a shared delivery app called LocalLoop in 2024. Before that, each shop paid its own driver, and many vans drove half empty. With LocalLoop, one van picks up orders from several shops on the same street. The town council says traffic in the old market area dropped by about 18 percent in the first year. Shop owners like it because delivery now costs them less. But some drivers lost regular work, and a few older customers find the app hard to use.",
+  "options": {
+    "targetLevel": "C1",
+    "tone": "ACADEMIC",
+    "fidelity": "CLOSE",
+    "targetWords": 200
+  },
+  "expect": {
+    "mustKeep": [
+      "Brenford",
+      "LocalLoop",
+      "2024",
+      "18"
+    ],
+    "mustNotContain": [
+      "don't",
+      "can't",
+      "it's",
+      "isn't",
+      "won't"
+    ],
+    "judge": "CEFR C1 with formal academic wording and no contractions. Presents both the benefits (shared vans, 18 percent less traffic, lower costs) and the drawbacks (drivers lost work, older customers struggle). No invented statistics or sources."
+  }
+}
