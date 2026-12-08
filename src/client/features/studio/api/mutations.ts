@@ -28,10 +28,10 @@ export function useGenerateArtifactMutation(type: StudioArtifactType) {
   return useMutation({
     mutationKey: ["artifact", "generate", type],
     mutationFn: ({ passageId, options }: GenerateArtifactInput) =>
-      fetchJson(`/api/artifact/${type.toLowerCase()}`, generateArtifactResponseSchema, {
+      fetchJson("/api/artifact", generateArtifactResponseSchema, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passageId, options }),
+        body: JSON.stringify({ type, passageId, options }),
       }),
 
     // Seed the list cache so the new PENDING row paints immediately. No
