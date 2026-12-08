@@ -4,6 +4,7 @@
 //
 //   pnpm eval                          all cases
 //   EVAL_CASE=en-short-no-padding pnpm eval   one case
+//   pnpm eval:report                   rebuild evals/results/index.html
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, it } from "vitest";
@@ -15,6 +16,7 @@ import {
 import { normalizeSource } from "@/server/modules/passage/ingestion/preprocess";
 import { JUDGE_MODEL, judgePassage, judgePassed, type JudgeResult } from "../lib/judge";
 import { loadPassageCases } from "../lib/passage-case";
+import { writeEvalReport } from "../lib/report-html";
 import { countWords, runChecks, type CheckResult } from "../lib/scorers";
 
 const cases = loadPassageCases(fileURLToPath(new URL("./cases/", import.meta.url))).filter(
@@ -96,4 +98,5 @@ afterAll(() => {
   const file = `${dir}passage-${stamp}.json`;
   writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
   console.log(`\n${report.summary.passed}/${report.summary.cases} passage cases passed. Report: ${file}`);
+  console.log(`Browse and compare runs: ${writeEvalReport()}`);
 });

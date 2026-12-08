@@ -57,6 +57,26 @@ unit back once, unless the user caused the error. Each model call is an
 `AiCall` row with latency, tokens and outcome, and no user content. A job still
 open after 30 minutes is marked failed the next time the user lists their items.
 
+`/admin/ai` shows these rows across all users for the last 24 hours, 7 days or
+30 days. It lists calls, errors, timeouts, latency and tokens per feature and
+model, job outcomes, and recent failures with their error codes. Only admins
+can open it. The app has no way to make an admin: an "AdminUser" row is added
+only by `scripts/admin.ts`, which needs database access.
+
+```bash
+pnpm admin list
+pnpm admin grant <email or username>          # an existing account with a verified email
+pnpm admin create <email> <username> [name]   # a new account; prints its password once
+pnpm admin revoke <email or username>
+```
+
+For production, point it at the production database. A write to any database
+that is not local also needs `--yes`:
+
+```bash
+node --env-file=.env.prod scripts/admin.ts grant someone@example.com --yes
+```
+
 ## Getting started
 
 **1. Install and configure**
@@ -179,8 +199,12 @@ EVAL_CASE=en-short-no-padding pnpm eval    # one case
 EVAL_JUDGE_MODEL=google/gemini-2.5-pro pnpm eval   # another judge model
 ```
 
-Each run writes a report to `evals/results/` (not committed). The rules for
-writing a case are at the top of `evals/lib/passage-case.ts`.
+Each run writes a report to `evals/results/` (not committed) and rebuilds
+`evals/results/index.html`. Open that file in a browser to read each output
+next to its source and the judge's reasons, and to compare two runs, for
+example before and after a prompt change. `pnpm eval:report` rebuilds the page
+without running the evals. The rules for writing a case are at the top of
+`evals/lib/passage-case.ts`.
 
 Tests use the local database and only refuse to run when `DATABASE_URL` is not
 on `localhost`. The word-lookup tests read the imported dictionary, so run
