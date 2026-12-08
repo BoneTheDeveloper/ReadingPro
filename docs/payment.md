@@ -2,6 +2,8 @@
 
 Thanh toán gói Pro bằng chuyển khoản VietQR. SePay theo dõi tài khoản ngân hàng nhận tiền và gọi webhook của chúng ta cho mỗi giao dịch.
 
+Thiết kế gói (tier, quota, chu kỳ tính, entitlement) nằm ở [epic-06-subscription-plans.md](Requirements/epic-06-subscription-plans.md). File này chỉ nói về luồng thanh toán.
+
 ## Mã nguồn
 
 | File | Vai trò |

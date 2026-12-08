@@ -21,6 +21,7 @@ owned workspace.
 | [Passage chat](docs/Requirements/epic-03-passage-chat.md)                     | Ask a tutor grounded in the passage you are reading                               |
 | [Vocabulary capture](docs/Requirements/epic-04-vocabulary-capture.md)         | Look words up in a built-in dictionary while reading (AI meaning in context on Pro), then save them with their context |
 | [Memorization &amp; review](docs/Requirements/epic-05-memorization-review.md) | Group saved words into sets, exchange them with Anki, review them on an FSRS spaced-repetition schedule and follow the statistics |
+| [Subscription &amp; plans](docs/Requirements/epic-06-subscription-plans.md)   | Free and Pro tiers, per-feature limits that reset each cycle, upgrading by bank transfer |
 
 
 ## Tech stack
