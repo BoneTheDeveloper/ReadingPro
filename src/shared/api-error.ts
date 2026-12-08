@@ -19,6 +19,7 @@ export const ERROR_REASONS = {
   "request.invalid": { status: 400, code: ERROR_CODES.VALIDATION },
   "route.not_found": { status: 404, code: ERROR_CODES.NOT_FOUND },
   "auth.required": { status: 401, code: ERROR_CODES.UNAUTHORIZED },
+  "admin.required": { status: 403, code: ERROR_CODES.FORBIDDEN },
   "passage.not_found": { status: 404, code: ERROR_CODES.NOT_FOUND },
   "passage.not_ready": { status: 404, code: ERROR_CODES.NOT_FOUND },
   "artifact.not_found": { status: 404, code: ERROR_CODES.NOT_FOUND },
