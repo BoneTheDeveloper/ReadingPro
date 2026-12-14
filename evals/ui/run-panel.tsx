@@ -66,7 +66,7 @@ export function RunPanel({
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,20rem)_1fr]">
         <div className="space-y-2">
-          <Label htmlFor="eval-model">Passage model</Label>
+          <Label htmlFor="eval-model">Model</Label>
           <Input id="eval-model" value={model} placeholder={defaults.passageModel} onChange={(e) => setModel(e.target.value)} />
         </div>
         <div className="space-y-2">

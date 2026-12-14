@@ -1,6 +1,7 @@
-// The eval page: metrics of one run (optionally compared with another), pass
-// rate per criterion with the failing cases, cases grouped by job kind and
-// source, and a panel that starts a run whose results stream in live.
+// The eval page has two tabs. Results: one saved run (optionally compared with
+// another), its setup (models, instructions), metrics, pass rate per criterion
+// with the failing cases, and cases grouped by job kind and source. Live run:
+// pick cases, a model and instructions, start a run and watch results arrive.
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/client/components/ui/button";
@@ -15,6 +16,8 @@ import {
   percent,
   resultOf,
   runLabel,
+  setupOf,
+  type EvalCase,
   type EvalData,
   type EvalResult,
   type EvalRun,
@@ -24,7 +27,9 @@ import { Panel, Status, Td, Th } from "./table";
 
 const LIVE = "live";
 
+type Tab = "results" | "live";
 type Live = { run: EvalRun; total: number; savedFile: string | null; error: string | null };
+type OpenCase = { id: string; runs: EvalRun[] };
 
 export function EvalApp() {
   const query = useQuery({
@@ -36,16 +41,13 @@ export function EvalApp() {
     },
   });
   const data = query.data;
+  const [tab, setTab] = useState<Tab>("results");
   const [mainFile, setMainFile] = useState<string | null>(null);
   const [compareFile, setCompareFile] = useState<string | null>(null);
-  const [openCase, setOpenCase] = useState<string | null>(null);
+  const [openCase, setOpenCase] = useState<OpenCase | null>(null);
   const [live, setLive] = useState<Live | null>(null);
 
-  const runs = useMemo(() => {
-    const saved = data?.runs ?? [];
-    return live && !live.savedFile ? [live.run, ...saved] : saved;
-  }, [data, live]);
-
+  const runs = data?.runs ?? [];
   const main = runs.find((r) => r.file === mainFile) ?? runs[0] ?? null;
   const compare = compareFile ? (runs.find((r) => r.file === compareFile && r.file !== main?.file) ?? null) : null;
   const cases = useMemo(() => new Map((data?.cases ?? []).map((c) => [c.id, c])), [data]);
@@ -57,12 +59,12 @@ export function EvalApp() {
       body: JSON.stringify(request),
     });
     const body = (await response.json()) as { runId?: string; error?: string };
+    const fresh = { run: emptyLiveRun(request), total: request.caseIds.length, savedFile: null };
     if (!body.runId) {
-      setLive({ run: emptyLiveRun(request), total: request.caseIds.length, savedFile: null, error: body.error ?? "Could not start the run." });
+      setLive({ ...fresh, error: body.error ?? "Could not start the run." });
       return;
     }
-    setLive({ run: emptyLiveRun(request), total: request.caseIds.length, savedFile: null, error: null });
-    setMainFile(LIVE);
+    setLive({ ...fresh, error: null });
     const events = new EventSource(`/api/runs/${body.runId}/events`);
     events.addEventListener("case-result", (message) => {
       const { result } = JSON.parse((message as MessageEvent<string>).data) as { result: EvalResult };
@@ -72,7 +74,6 @@ export function EvalApp() {
       const { file } = JSON.parse((message as MessageEvent<string>).data) as { file: string };
       events.close();
       setLive((prev) => prev && { ...prev, savedFile: file });
-      setMainFile(file);
       void query.refetch();
     });
     events.addEventListener("error", (message) => {
@@ -96,12 +97,50 @@ export function EvalApp() {
 
   return (
     <Shell>
-      <RunPanel cases={data.cases} defaults={data.defaults} running={running} progress={progress} onRun={(r) => void startRun(r)} />
+      <div className="flex gap-2 border-b border-border pb-3" role="tablist">
+        {(
+          [
+            ["results", "Results"],
+            ["live", running ? `Live run (${live!.run.results.length}/${live!.total})` : "Live run"],
+          ] as const
+        ).map(([key, label]) => (
+          <Button key={key} size="sm" role="tab" aria-selected={tab === key} variant={tab === key ? "default" : "outline"} onClick={() => setTab(key)}>
+            {label}
+          </Button>
+        ))}
+      </div>
 
-      {!main ? (
-        <p className="text-muted-foreground">No runs yet. Run some cases above or run pnpm eval.</p>
+      {tab === "live" ? (
+        <div className="space-y-8" role="tabpanel">
+          <RunPanel cases={data.cases} defaults={data.defaults} running={running} progress={progress} onRun={(r) => void startRun(r)} />
+          {live && live.run.results.length > 0 && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-base font-semibold">{runLabel(live.run)}</h2>
+                {live.savedFile && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setMainFile(live.savedFile);
+                      setCompareFile(null);
+                      setTab("results");
+                    }}
+                  >
+                    Open in results
+                  </Button>
+                )}
+              </div>
+              <Kpis main={live.run} compare={null} />
+              <CasesTable main={live.run} compare={null} cases={cases} onOpenCase={(id) => setOpenCase({ id, runs: [live.run] })} />
+            </>
+          )}
+        </div>
+      ) : !main ? (
+        <p className="text-muted-foreground" role="tabpanel">
+          No runs yet. Start one in the Live run tab or run pnpm eval.
+        </p>
       ) : (
-        <>
+        <div className="space-y-8" role="tabpanel">
           <div className="flex flex-wrap items-end gap-3">
             <RunSelect id="main-run" label="Run" runs={runs} value={main.file} onChange={setMainFile} />
             {runs.length > 1 && (
@@ -120,20 +159,58 @@ export function EvalApp() {
             )}
           </div>
 
+          <SetupTable main={main} compare={compare} />
           <Kpis main={main} compare={compare} />
-          <CriteriaTable main={main} compare={compare} onOpenCase={setOpenCase} />
-          <CasesTable main={main} compare={compare} cases={cases} onOpenCase={setOpenCase} />
-
-          <CaseDialog
-            key={openCase ?? "closed"}
-            caseId={openCase}
-            testCase={openCase ? cases.get(openCase) : undefined}
-            runs={[main, compare].filter((r): r is EvalRun => r !== null)}
-            onClose={() => setOpenCase(null)}
+          <CriteriaTable main={main} compare={compare} onOpenCase={(id) => setOpenCase({ id, runs: [main, compare].filter((r): r is EvalRun => r !== null) })} />
+          <CasesTable
+            main={main}
+            compare={compare}
+            cases={cases}
+            onOpenCase={(id) => setOpenCase({ id, runs: [main, compare].filter((r): r is EvalRun => r !== null) })}
           />
-        </>
+        </div>
       )}
+
+      <CaseDialog
+        key={openCase?.id ?? "closed"}
+        caseId={openCase?.id ?? null}
+        testCase={openCase ? cases.get(openCase.id) : undefined}
+        runs={openCase?.runs ?? []}
+        onClose={() => setOpenCase(null)}
+      />
     </Shell>
+  );
+}
+
+/** Models and instructions of the run (and the compared run): the inputs behind every number below. */
+function SetupTable({ main, compare }: { main: EvalRun; compare: EvalRun | null }) {
+  const a = new Map(setupOf(main));
+  const b = new Map(compare ? setupOf(compare) : []);
+  const keys = [...new Set([...a.keys(), ...b.keys()])];
+  return (
+    <Panel title="Setup">
+      <table className="w-full table-fixed text-sm">
+        <thead>
+          <tr className="border-b border-border">
+            <Th className="w-1/4" />
+            <Th>Run</Th>
+            {compare && <Th>Compared</Th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {keys.map((key) => {
+            const differs = compare && a.get(key) !== b.get(key);
+            return (
+              <tr key={key}>
+                <Td className="text-muted-foreground">{key}</Td>
+                <Td className={cn("break-words", differs && "font-semibold")}>{a.get(key) ?? "–"}</Td>
+                {compare && <Td className={cn("break-words", differs && "font-semibold")}>{b.get(key) ?? "–"}</Td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </Panel>
   );
 }
 
@@ -178,7 +255,7 @@ function RunSelect({ id, label, runs, value, onChange }: { id: string; label: st
       >
         {runs.map((run) => (
           <option key={run.file} value={run.file}>
-            {run.file === LIVE ? `Running · ${runLabel(run)}` : runLabel(run)}
+            {runLabel(run)}
           </option>
         ))}
       </select>
@@ -303,7 +380,7 @@ function CasesTable({
 }: {
   main: EvalRun;
   compare: EvalRun | null;
-  cases: Map<string, EvalData["cases"][number]>;
+  cases: Map<string, EvalCase>;
   onOpenCase: (id: string) => void;
 }) {
   const ids = [...new Set([...main.results, ...(compare?.results ?? [])].map((r) => r.id))].sort();

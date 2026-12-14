@@ -55,10 +55,12 @@ export function criteriaOf(result: EvalResult | null | undefined): Criterion[] {
 
 const RESERVED = new Set(["id", "pass", "checks", "judge", "error", "output"]);
 
-/** Scalar values a result carries besides its criteria; `*Ms` values shown in seconds. */
+const isLongText = (value: unknown): value is string => typeof value === "string" && value.length > LONG_TEXT;
+
+/** Short scalar values a result carries besides its criteria; `*Ms` values shown in seconds. */
 export function factsOf(result: EvalResult): [string, string][] {
   const facts: [string, unknown][] = Object.entries(result).filter(
-    ([key, value]) => !RESERVED.has(key) && (value == null || typeof value !== "object"),
+    ([key, value]) => !RESERVED.has(key) && (value == null || typeof value !== "object") && !isLongText(value),
   );
   for (const [key, value] of Object.entries(result.judge ?? {})) {
     if (value == null || typeof value !== "object") facts.push([`judge.${key}`, value]);
@@ -127,6 +129,28 @@ export function groupOf(run: EvalRun, testCase: EvalCase | undefined): string {
   const field = SUBGROUP_FIELD[suite];
   const sub = field ? testCase?.[field] : null;
   return [suite.toUpperCase(), typeof sub === "string" ? sub : null].filter(Boolean).join(" › ");
+}
+
+/** Long text a result carries besides its output, such as the instructions it ran with. */
+export function resultTexts(result: EvalResult): [string, string][] {
+  return Object.entries(result).filter((entry): entry is [string, string] => !RESERVED.has(entry[0]) && isLongText(entry[1]));
+}
+
+/**
+ * What a run was set up with: its models, and whether the instructions were
+ * the app's own. Older runs that did not record this show what they have.
+ */
+export function setupOf(run: EvalRun): [string, string][] {
+  const rows: [string, string][] = Object.entries(run.models ?? {}).map(([key, value]) => [`${key} model`, value]);
+  const used = [...new Set(run.results.map((r) => r.model).filter((m): m is string => typeof m === "string"))];
+  if (used.length) {
+    const index = rows.findIndex(([key]) => key === "passage model");
+    const row: [string, string] = ["passage model", used.join(", ")];
+    if (index >= 0) rows[index] = row;
+    else rows.unshift(row);
+  }
+  rows.push(["instructions", run.overrides?.instructions ? "Edited for this run" : "App default"]);
+  return rows;
 }
 
 /** Long top-level string fields of a case, such as the source text. */

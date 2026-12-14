@@ -28,6 +28,14 @@ are removed; there is one UI.
   `{pass, reason}`; facts are scalar fields; case tables come from the case JSON keys. Adding a check,
   a case field or a suite needs no UI change.
 
+## Page tabs and setup (2026-12-14)
+
+- Two tabs: "Results" (saved runs) and "Live run" (run panel, live metrics and case table,
+  "Open in results" once saved).
+- Every case result records the model and full instructions it ran with. Results shows a "Setup"
+  table (passage/metadata/judge model, instructions default or edited) for the run and the compared
+  run, and the case dialog shows the instructions next to the output.
+
 ## Live run panel
 
 - Case checkboxes (all/none), model field (default passage model), prompt editor prefilled with

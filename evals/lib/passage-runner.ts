@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import {
   PASSAGE_METADATA_MODEL,
   PASSAGE_MODEL,
+  buildPassageInstructions,
   generatePassageContent,
   type PassageGenerationOverrides,
 } from "@/server/modules/passage/ingestion/generate";
+import { passageGenerationOptionsSchema } from "@/shared/passage/schema";
 import { normalizeSource } from "@/server/modules/passage/ingestion/preprocess";
 import { JUDGE_MODEL, judgePassage, judgePassed, type JudgeResult } from "./judge";
 import type { PassageCase } from "./passage-case";
@@ -20,6 +22,9 @@ export const PASSAGE_CASES_DIR = fileURLToPath(new URL("../passage/cases/", impo
 export type CaseResult = {
   id: string;
   pass: boolean;
+  /** The passage model and the full instructions this case was generated with. */
+  model: string;
+  instructions: string;
   latencyMs: number;
   words: number;
   cefrLabel: string | null;
@@ -48,6 +53,8 @@ export async function runPassageCase(
   const result: CaseResult = {
     id: testCase.id,
     pass: false,
+    model: overrides.model || PASSAGE_MODEL,
+    instructions: overrides.instructions || buildPassageInstructions(passageGenerationOptionsSchema.parse(testCase.options)),
     latencyMs: 0,
     words: 0,
     cefrLabel: null,

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/client/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/client/components/ui/dialog";
-import { caseTables, criteriaOf, factsOf, formatTime, longFields, resultOf, type EvalCase, type EvalResult, type EvalRun } from "./eval-data";
+import { caseTables, criteriaOf, factsOf, formatTime, longFields, resultOf, resultTexts, type EvalCase, type EvalResult, type EvalRun } from "./eval-data";
 import { KeyValueTable, Status, statusText, Td, Th } from "./table";
 
 type Tab = "result" | "output";
@@ -136,6 +136,9 @@ function OutputTab({ result, testCase }: { result: EvalResult; testCase: EvalCas
         ))}
         <TextBlock title="Output" text={result.output ?? "(no output)"} />
       </div>
+      {resultTexts(result).map(([key, text]) => (
+        <TextBlock key={key} title={key} text={text} />
+      ))}
       {testCase ? (
         <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
           {tables.map(([group, rows]) => (
