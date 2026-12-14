@@ -1,6 +1,6 @@
 # Local eval UI
 
-Status: implemented locally (phases 1-3) · Branch: `bone/feat/ai-observability`
+Status: superseded 2026-12-14 by Evalite (`pnpm eval:ui`); the custom server and page were removed · Branch: `bone/feat/ai-observability`
 
 ## Outcome
 

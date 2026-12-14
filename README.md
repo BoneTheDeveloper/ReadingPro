@@ -189,24 +189,27 @@ pnpm check:workflow-bundle   # Vercel build, then loads the workflow step and fl
 ```
 
 **AI evals** run the real passage generation against hand-written cases in
-`evals/passage/cases/`, one JSON file per case. Deterministic checks and an
-LLM judge score each output. Evals call real models through AI Gateway, so they
-need `AI_GATEWAY_API_KEY` and cost money. They are not part of `pnpm test`.
+`evals/passage/cases/`, one JSON file per case, using
+[Evalite](https://v1.evalite.dev/). Deterministic checks and an LLM judge score
+each output, one score per criterion with its reason. Evals call real models
+through AI Gateway, so they need `AI_GATEWAY_API_KEY` and cost money. They are
+not part of `pnpm test`.
 
 ```bash
-pnpm eval                                  # all cases
+pnpm eval                                  # all cases, results in the terminal
+pnpm eval:ui                               # all cases, then browse them on http://localhost:3006
 EVAL_CASE=en-short-no-padding pnpm eval    # one case
 EVAL_JUDGE_MODEL=google/gemini-2.5-pro pnpm eval   # another judge model
-pnpm eval:ui                               # local eval page on http://127.0.0.1:4317
+pnpm eval -- --noCache                     # call the models again instead of reusing cached answers
 ```
 
-Each run writes a JSON report to `evals/results/` (not committed). `pnpm eval:ui`
-starts a page that only listens on this machine. It shows a run's pass rate,
-latency and pass rate per criterion, with the failing cases one click away.
-Open a case to read its output next to the source, the checks and the judge's
-reasons, and switch to another run to compare them. The page can also run
-selected cases, optionally with another passage model or an edited prompt. The
-results stream in as each case finishes, and the run records what was changed.
+Every model call (passage, metadata, judge) is traced, so the UI shows each
+step's full prompt, output, tokens and time. Runs are kept in
+`evals/.evalite.db` (not committed), and the UI's History tab compares a run
+with earlier ones. To compare models, prompts or temperatures, add a variant to
+`evals/passage/variants.ts`; each variant runs every case and shows up as its
+own run. Evalite caches model answers by request, so a rerun with the same
+setup costs nothing but also does not sample the model again.
 The rules for writing a case are at the top of `evals/lib/passage-case.ts`.
 
 Tests use the local database and only refuse to run when `DATABASE_URL` is not

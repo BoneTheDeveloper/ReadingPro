@@ -1,7 +1,7 @@
 // LLM-as-judge for the qualities code cannot check: CEFR level, tone, fidelity
 // to the source and the case's own criteria. It grades against the case's
 // written `judge` expectation and must quote the reason for every verdict.
-import { generateObject } from "ai";
+import { generateObject, type LanguageModel } from "ai";
 import { z } from "zod";
 import type { PassageCase } from "./passage-case";
 
@@ -32,9 +32,13 @@ You receive the source text, the options the learner chose, a case-specific expe
 Be strict and literal. Fail a criterion when in doubt. When the requested level is AUTO, judge the level against CEFR B1-B2.
 A passage translated from another language is faithful when it keeps the meaning; translation itself is not a change of facts.`;
 
-export async function judgePassage(testCase: PassageCase, passage: string): Promise<JudgeResult> {
+export async function judgePassage(
+  testCase: PassageCase,
+  passage: string,
+  model: LanguageModel = JUDGE_MODEL,
+): Promise<JudgeResult> {
   const { object } = await generateObject({
-    model: JUDGE_MODEL,
+    model,
     schema: judgeResultSchema,
     abortSignal: AbortSignal.timeout(120_000),
     instructions: INSTRUCTIONS,

@@ -32,4 +32,4 @@
 /playwright-report/
 
 # Eval run reports
-/evals/results/
+/evals/.evalite.db*
