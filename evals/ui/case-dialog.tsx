@@ -28,7 +28,7 @@ export function CaseDialog({
 
   return (
     <Dialog open={caseId !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex h-[calc(100dvh-2rem)] flex-col gap-4 sm:max-w-6xl">
+      <DialogContent className="flex rounded-[14px] h-[calc(100dvh-2rem)] flex-col gap-4 sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle className="pr-10 break-words">{caseId}</DialogTitle>
         </DialogHeader>
@@ -89,7 +89,7 @@ function ResultTab({ result }: { result: EvalResult }) {
     <div className="space-y-4">
       {result.error && <p className="break-words text-amber-text">{result.error}</p>}
       {criteria.length > 0 && (
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+        <div className="overflow-hidden rounded-[12px] border border-border bg-surface">
           <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="border-b border-border">
@@ -121,7 +121,7 @@ function TextBlock({ title, text }: { title: string; text: string }) {
   return (
     <div className="min-w-0 space-y-2">
       <h3 className="text-sm font-semibold">{title}</h3>
-      <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm leading-relaxed break-words whitespace-pre-wrap">{text}</div>
+      <div className="rounded-[10px] border border-border bg-muted/40 p-3 text-sm leading-relaxed break-words whitespace-pre-wrap">{text}</div>
     </div>
   );
 }

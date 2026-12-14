@@ -11,7 +11,7 @@ export function Panel({ title, action, children }: { title?: string; action?: Re
           {action}
         </div>
       )}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">{children}</div>
+      <div className="overflow-hidden rounded-[12px] border border-border bg-surface">{children}</div>
     </section>
   );
 }
@@ -31,7 +31,7 @@ export function Td({ children, numeric, className }: { children?: ReactNode; num
 /** Two-column name/value table; values wrap, nothing scrolls sideways. */
 export function KeyValueTable({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+    <div className="overflow-hidden rounded-[12px] border border-border bg-surface">
       <table className="w-full table-fixed text-sm">
         <tbody className="divide-y divide-border">
           {rows.map(([key, value]) => (

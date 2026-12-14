@@ -202,7 +202,7 @@ function Kpis({ main, compare }: { main: EvalRun; compare: EvalRun | null }) {
         const delta = tile.value != null && tile.prev != null ? round(tile.value - tile.prev) : null;
         const better = delta != null && (tile.lowerIsBetter ? delta < 0 : delta > 0);
         return (
-          <div key={tile.label} className="rounded-2xl border border-border bg-surface p-4">
+          <div key={tile.label} className="rounded-[12px] border border-border bg-surface p-4">
             <p className="text-sm text-muted-foreground">{tile.label}</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums">{tile.value == null ? "–" : `${round(tile.value)}${tile.unit}`}</p>
             {delta != null && (

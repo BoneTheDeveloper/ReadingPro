@@ -39,7 +39,7 @@ export function RunPanel({
     });
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-surface p-4">
+    <section className="space-y-4 rounded-[12px] border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Run cases</h2>
         <div className="flex gap-2">
@@ -80,7 +80,7 @@ export function RunPanel({
           </div>
           <Textarea
             id="eval-instructions"
-            className="max-h-72 font-mono text-xs"
+            className="max-h-72 rounded-[11px] font-mono text-xs"
             value={shownInstructions}
             disabled={!firstSelected}
             onChange={(e) => setInstructions(e.target.value)}
