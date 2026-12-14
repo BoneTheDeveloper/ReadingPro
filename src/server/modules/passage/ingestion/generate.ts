@@ -53,7 +53,7 @@ const FIDELITY: Record<PassageGenerationOptions["fidelity"], string> = {
 /** About one paragraph per 120 words, at least 2. */
 const paragraphs = (words: number) => Math.max(2, Math.round(words / 120));
 
-function buildPassageInstructions(options: PassageGenerationOptions) {
+export function buildPassageInstructions(options: PassageGenerationOptions) {
   return `You are an English reading passage generator for language learners.
 
 INPUT: A text passage (may be in English, Vietnamese, or another language).
@@ -91,12 +91,21 @@ async function generateMetadata(sample: string, jobId: string | undefined): Prom
   return object;
 }
 
-async function generatePassage(text: string, options: PassageGenerationOptions, jobId: string | undefined): Promise<string> {
-  const { text: content } = await trackAiCall({ jobId, feature: "passage.content", model: MODEL }, () =>
+/** Evals may swap the passage model or instructions; the app never passes these. */
+export type PassageGenerationOverrides = { model?: string; instructions?: string };
+
+async function generatePassage(
+  text: string,
+  options: PassageGenerationOptions,
+  jobId: string | undefined,
+  overrides: PassageGenerationOverrides = {},
+): Promise<string> {
+  const model = overrides.model || MODEL;
+  const { text: content } = await trackAiCall({ jobId, feature: "passage.content", model }, () =>
     generateText({
-      model: MODEL,
+      model,
       abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
-      instructions: buildPassageInstructions(options),
+      instructions: overrides.instructions || buildPassageInstructions(options),
       prompt: text,
       temperature: 0.3,
     }),
@@ -122,11 +131,12 @@ export async function generatePassageContent(args: {
   normalizedText: string;
   options?: PassageGenerationOptions;
   jobId?: string;
+  overrides?: PassageGenerationOverrides;
 }): Promise<GeneratedPassage> {
   const options = passageGenerationOptionsSchema.parse(args.options ?? {});
   const [metadata, content] = await Promise.allSettled([
     generateMetadata(takeWords(args.normalizedText, METADATA_SAMPLE_WORDS), args.jobId),
-    generatePassage(args.normalizedText, options, args.jobId),
+    generatePassage(args.normalizedText, options, args.jobId, args.overrides),
   ]);
 
   if (content.status === "rejected") throw content.reason;
