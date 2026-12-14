@@ -22,7 +22,6 @@ export const passageCaseSchema = z.object({
   note: z.string().min(1),
   // A YOUTUBE case carries its transcript as text: evals never fetch from YouTube.
   sourceType: z.enum(["TEXT", "PDF", "YOUTUBE"]),
-  title: z.string(),
   text: z.string().min(1),
   options: passageGenerationOptionsSchema,
   expect: z.object({
