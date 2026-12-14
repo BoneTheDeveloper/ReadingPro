@@ -1,6 +1,6 @@
 # Local eval UI
 
-Status: planned · Branch: `bone/feat/ai-observability`
+Status: implemented locally (phases 1-3) · Branch: `bone/feat/ai-observability`
 
 ## Outcome
 

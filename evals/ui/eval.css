@@ -1,0 +1,4 @@
+/* The app stylesheet, plus the app components this page uses: the page is
+   served from evals/ui, outside the folder Tailwind scans by default. */
+@import "../../src/client/globals.css";
+@source "../../src/client/components";

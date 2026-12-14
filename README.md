@@ -197,14 +197,17 @@ need `AI_GATEWAY_API_KEY` and cost money. They are not part of `pnpm test`.
 pnpm eval                                  # all cases
 EVAL_CASE=en-short-no-padding pnpm eval    # one case
 EVAL_JUDGE_MODEL=google/gemini-2.5-pro pnpm eval   # another judge model
+pnpm eval:ui                               # local eval page on http://127.0.0.1:4317
 ```
 
-Each run writes a report to `evals/results/` (not committed) and rebuilds
-`evals/results/index.html`. Open that file in a browser to read each output
-next to its source and the judge's reasons, and to compare two runs, for
-example before and after a prompt change. `pnpm eval:report` rebuilds the page
-without running the evals. The rules for writing a case are at the top of
-`evals/lib/passage-case.ts`.
+Each run writes a JSON report to `evals/results/` (not committed). `pnpm eval:ui`
+starts a page that only listens on this machine. It shows a run's pass rate,
+latency and pass rate per criterion, with the failing cases one click away.
+Open a case to read its output next to the source, the checks and the judge's
+reasons, and switch to another run to compare them. The page can also run
+selected cases, optionally with another passage model or an edited prompt. The
+results stream in as each case finishes, and the run records what was changed.
+The rules for writing a case are at the top of `evals/lib/passage-case.ts`.
 
 Tests use the local database and only refuse to run when `DATABASE_URL` is not
 on `localhost`. The word-lookup tests read the imported dictionary, so run
