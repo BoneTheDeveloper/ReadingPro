@@ -5,7 +5,7 @@ import {
   type PassageGenerationOptions,
   type PassageMetadata,
 } from "@/shared/passage/schema";
-import { resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
+import { resolveInstructions, resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
 import { AppError } from "@/server/lib/errors";
 import { trackAiCall } from "@/server/modules/ai-job";
 import { completePassageProcessing } from "../passage-repository";
@@ -123,7 +123,7 @@ async function generatePassage(
     generateText({
       model: resolveModel(model, "passage.content", overrides),
       abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
-      instructions: overrides.instructions || buildPassageInstructions(options),
+      instructions: resolveInstructions(buildPassageInstructions(options), overrides),
       prompt: text,
       temperature: overrides.temperature ?? PASSAGE_DEFAULTS.temperature,
     }),

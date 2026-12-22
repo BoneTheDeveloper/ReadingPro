@@ -1,11 +1,11 @@
 import { generateObject } from "ai";
-import { resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
+import { resolveInstructions, resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
 import { log } from "@/server/lib/logger";
 import { trackAiCall } from "@/server/modules/ai-job";
 import { buildQuizPrompt, normalizeQuiz, quizOutputSchema, type QuizWord } from "./quiz-prompts";
 import { findQuizWords, finishQuiz } from "./quiz-repository";
 
-export const QUIZ_MODEL = "openai/gpt-6-luna";
+const QUIZ_MODEL = "openai/gpt-6-luna";
 
 /** Writes the questions, without touching the database, so evals can call it directly. */
 export async function generateQuizQuestions(words: QuizWord[], jobId?: string, overrides: AiOverrides = {}) {
@@ -17,7 +17,7 @@ export async function generateQuizQuestions(words: QuizWord[], jobId?: string, o
       temperature: overrides.temperature,
       schema: quizOutputSchema,
       abortSignal: AbortSignal.timeout(30_000 + 3_000 * words.length),
-      instructions: overrides.instructions || instructions,
+      instructions: resolveInstructions(instructions, overrides),
       prompt,
     }),
   );

@@ -1,5 +1,5 @@
 import { generateObject } from "ai";
-import { resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
+import { resolveInstructions, resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
 import { AppError } from "@/server/lib/errors";
 import { trackAiCall } from "@/server/modules/ai-job";
 import { updateArtifactStatus } from "./artifact-repository";
@@ -25,7 +25,7 @@ import {
   questionOutputSchemaFor,
 } from "./artifact-prompts";
 
-export const ARTIFACT_MODEL = "openai/gpt-6-luna";
+const ARTIFACT_MODEL = "openai/gpt-6-luna";
 const PASSAGE_CHAR_LIMIT = 10_000;
 
 /** Larger sets take longer to write; give each item its own share of time. */
@@ -48,7 +48,7 @@ export async function generateQuestions(
       temperature: overrides.temperature,
       schema: questionOutputSchemaFor(options),
       abortSignal: timeoutFor(options.count),
-      instructions: overrides.instructions || instructions,
+      instructions: resolveInstructions(instructions, overrides),
       prompt,
     }),
   );
@@ -74,7 +74,7 @@ export async function generateFlashcards(
       temperature: overrides.temperature,
       schema: flashcardOutputSchema,
       abortSignal: timeoutFor(options.count),
-      instructions: overrides.instructions || instructions,
+      instructions: resolveInstructions(instructions, overrides),
       prompt,
     }),
   );

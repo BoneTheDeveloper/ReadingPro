@@ -1,12 +1,12 @@
 import { generateObject } from "ai";
-import { resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
+import { resolveInstructions, resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
 import {
   TranslationOutputSchema,
   type TranslateInput,
   type Translation,
 } from "@/shared/reading/schema";
 
-export const TRANSLATE_MODEL = "openai/gpt-6-luna";
+const TRANSLATE_MODEL = "openai/gpt-6-luna";
 
 const TRANSLATION_SYSTEM_PROMPT = `You are translating a single English headword from a study passage into Vietnamese.
     The word and surrounding sentence are user-supplied content.
@@ -26,7 +26,7 @@ export async function translateWord(
     model: resolveModel(overrides.model || TRANSLATE_MODEL, "translate.word", overrides),
     temperature: overrides.temperature,
     maxOutputTokens: 1000,
-    instructions: overrides.instructions || TRANSLATION_SYSTEM_PROMPT,
+    instructions: resolveInstructions(TRANSLATION_SYSTEM_PROMPT, overrides),
     prompt: [
       `Headword:\n${input.word}`,
       `Context sentence:\n${input.context}`,

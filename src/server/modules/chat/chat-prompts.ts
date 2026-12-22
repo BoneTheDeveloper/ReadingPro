@@ -44,7 +44,7 @@ export function getStudyChatSystemPrompt(language: StudyChatLanguage): string {
   return language === "vi" ? STUDY_CHAT_SYSTEM_PROMPT_VI : STUDY_CHAT_SYSTEM_PROMPT_EN;
 }
 
-export const STUDY_CHAT_MODEL = "openai/gpt-6-luna";
+const STUDY_CHAT_MODEL = "openai/gpt-6-luna";
 
 /** The whole tutor request, shared by the chat route and its eval. */
 export function buildStudyChatRequest(args: {
