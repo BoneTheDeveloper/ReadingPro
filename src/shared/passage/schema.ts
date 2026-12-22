@@ -107,20 +107,3 @@ export const CreatePassageInputSchema = z.discriminatedUnion("sourceType", [
 ]);
 
 export type CreatePassageInput = z.infer<typeof CreatePassageInputSchema>;
-
-// ── External API Response Schemas ─────────────────────────────────────────────
-
-/**
- * Metadata only. The cleaned passage comes back from a separate plain-text
- * call: wrapping a whole passage in a JSON string field pays escaping and
- * schema-constrained decoding on the largest payload in the app, and ties the
- * cheap title to the slow one.
- */
-export const passageMetadataSchema = z.object({
-  title: z
-    .string()
-    .min(1)
-    .describe("Concise descriptive title capturing the main topic."),
-});
-
-export type PassageMetadata = z.infer<typeof passageMetadataSchema>;

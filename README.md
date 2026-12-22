@@ -221,12 +221,21 @@ pnpm exec evalite run evals/chat                 # one suite
 EVAL_CASE=en-short-no-padding pnpm eval          # one case, or several separated by commas
 EVAL_TRIALS=3 pnpm eval                          # three samples of every case
 EVAL_JUDGE_MODEL=anthropic/claude-sonnet-5.5 pnpm eval # a stricter judge, about 14 times the price
-EVAL_NO_CACHE=1 pnpm eval                        # call the models again
+EVAL_NO_CACHE=1 pnpm eval                        # ignore the cache and pay for every call
 ```
 
 A suite can hold several prompts. Each one runs on every case, shows up as its
 own variant in the UI, and the terminal prints a table of passes per prompt.
-A repeat (`EVAL_TRIALS`) is always a new sample.
+
+Answers are cached in `evals/.evalite.db`, next to the run history:
+
+- The repeats of one run (`EVAL_TRIALS=3`) are different samples.
+- Running the same command again returns those same samples, for free. Only a
+  changed prompt, model or setting calls the model, so a new variant costs only
+  its own calls.
+- `EVAL_NO_CACHE=1` samples everything again, judge included. Use it to check
+  that a result was not luck before adopting a prompt. Its answers are not
+  reused by later runs.
 
 The routine after changing a prompt or model:
 
@@ -236,6 +245,7 @@ The routine after changing a prompt or model:
    after the one thing it changes (`drop channel talk`, `haiku-5.5`); `app` is
    always what users get today.
 2. Run once while working, and with `EVAL_TRIALS=3` before choosing a setup.
+   Confirm the choice with `EVAL_NO_CACHE=1 EVAL_TRIALS=3`.
 3. Compare scores, cost and time. Each case has time and cost columns, and the
    terminal prints one summary line per variant.
 4. Open the failed cases and read the reasons before deciding. The judge can be
@@ -245,9 +255,7 @@ The routine after changing a prompt or model:
 
 Every model call is traced with its prompt, output, tokens and time. Runs are
 kept in `evals/.evalite.db` (not committed), and the UI's History tab compares a
-run with earlier ones. Evalite caches answers by request: a cached call costs
-nothing and shows its original cost marked `(cached)`, but it does not sample
-the model again.
+run with earlier ones. A cached call shows its original cost marked `(cached)`.
 
 Evalite is archived and pinned at `1.0.0-beta.16`. Cases, checks and judges do
 not import it (only `evals/lib/suite.ts` and `evals/lib/usage.ts` do), so they

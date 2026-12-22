@@ -1,26 +1,5 @@
 import { defineAiTask } from "@/server/modules/ai-job";
-import { passageMetadataSchema, type PassageGenerationOptions } from "@/shared/passage/schema";
-import { takeWords } from "./text";
-
-const TIMEOUT_MS = 170_000;
-const TITLE_SAMPLE_WORDS = 500;
-
-const TITLE_INSTRUCTIONS = `You write titles for passages that language learners read.
-
-The text you receive is the OPENING of a longer passage, not the whole passage.
-Judge the topic from exactly what is there. Never guess at what the rest of the passage contains.
-Never invent facts, names, or numbers the text does not state.`;
-
-/** Titles a passage from the opening of its source. */
-export const passageTitleTask = defineAiTask({
-  name: "passage.metadata",
-  model: "openai/gpt-6-luna",
-  temperature: 0.2,
-  timeoutMs: () => TIMEOUT_MS,
-  schema: () => passageMetadataSchema,
-  instructions: () => TITLE_INSTRUCTIONS,
-  prompt: (source: string) => takeWords(source, TITLE_SAMPLE_WORDS),
-});
+import type { PassageGenerationOptions } from "@/shared/passage/schema";
 
 const LEVEL: Record<PassageGenerationOptions["targetLevel"], string> = {
   AUTO: "suitable for CEFR B1-B2 readers",
@@ -50,12 +29,14 @@ const paragraphs = (words: number) => Math.max(2, Math.round(words / 120));
  * Rewrites/translates the source into an English reading passage. The fixed
  * rules stay constant; level, tone, length and fidelity come from the options
  * the user picked on import (defaults match the original B1–B2 neutral rewrite).
+ * The answer is plain text, read with `splitTitle`: a whole passage inside a
+ * JSON string would be lost to one formatting slip.
  */
 export const passageContentTask = defineAiTask({
   name: "passage.content",
   model: "deepseek/deepseek-v4.1-flash-1214",
   temperature: 0.3,
-  timeoutMs: () => TIMEOUT_MS,
+  timeoutMs: () => 170_000,
   instructions: ({ options }: { source: string; options: PassageGenerationOptions }) => `You are an English reading passage generator for language learners.
 
 INPUT: A text passage (may be in English, Vietnamese, or another language).
@@ -68,13 +49,17 @@ Rules:
   * Proper nouns, names, and titles
   * Specific dates, numbers, and technical terms that carry meaning
   * Key vocabulary words marked with [brackets] in the source (keep these in brackets)
-- Do NOT keep: transcription artifacts (um, uh, er), run-on sentences, broken grammar from the source.
+- Do NOT keep: transcription artifacts (um, uh, er), run-on sentences, broken grammar from the source, or a video's channel talk (greeting viewers, welcoming them back, asking them to like, subscribe or comment).
 - Never invent facts, names, or numbers the source does not state.
+- Do not add reasons, examples, opinions, feelings or closing remarks of your own, even when the passage ends up shorter than the target length. Explaining a hard word in simple words is the only addition allowed.
 - Language level: ${LEVEL[options.targetLevel]}.
 - Tone: ${TONE[options.tone]}.
 - Length: about ${options.targetWords} words (between ${Math.round(options.targetWords * 0.85)} and ${Math.round(options.targetWords * 1.15)}), in roughly ${paragraphs(options.targetWords)} paragraphs — unless the source has less content than that; never pad.
 - Each paragraph has one clear topic; separate paragraphs with a blank line.
 
-Return only the passage. No preamble, no commentary, no markdown, no title.`,
+Return exactly this, with no preamble, no commentary and no markdown:
+TITLE: <a concise English title for the passage, at most 10 words>
+
+<the passage>`,
   prompt: ({ source }) => source,
 });
