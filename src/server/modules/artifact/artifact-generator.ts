@@ -1,4 +1,5 @@
 import { generateObject } from "ai";
+import { resolveInstructions, resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
 import { AppError } from "@/server/lib/errors";
 import { trackAiCall } from "@/server/modules/ai-job";
 import { updateArtifactStatus } from "./artifact-repository";
@@ -21,30 +22,33 @@ import {
   flashcardOutputSchema,
   normalizeFlashcards,
   normalizeQuestions,
-  questionOutputSchema,
+  questionOutputSchemaFor,
 } from "./artifact-prompts";
 
-const MODEL = "openai/gpt-4o-mini";
+const ARTIFACT_MODEL = "openai/gpt-6-luna";
 const PASSAGE_CHAR_LIMIT = 10_000;
 
 /** Larger sets take longer to write; give each item its own share of time. */
 const timeoutFor = (count: number) => AbortSignal.timeout(30_000 + count * 6_000);
 
-async function generateQuestions(
+export async function generateQuestions(
   passage: string,
   cefrLevel: CEFRLevel | null,
   rawOptions: unknown,
   jobId: string | undefined,
+  overrides: AiOverrides = {},
 ): Promise<QuestionContent> {
   const options = questionGenerationOptionsSchema.parse(rawOptions ?? {});
   const { instructions, prompt } = buildQuestionPrompt(passage.slice(0, PASSAGE_CHAR_LIMIT), options, cefrLevel);
 
-  const { object } = await trackAiCall({ jobId, feature: "artifact.question", model: MODEL }, () =>
+  const model = overrides.model || ARTIFACT_MODEL;
+  const { object } = await trackAiCall({ jobId, feature: "artifact.question", model }, () =>
     generateObject({
-      model: MODEL,
-      schema: questionOutputSchema,
+      model: resolveModel(model, "artifact.question", overrides),
+      temperature: overrides.temperature,
+      schema: questionOutputSchemaFor(options),
       abortSignal: timeoutFor(options.count),
-      instructions,
+      instructions: resolveInstructions(instructions, overrides),
       prompt,
     }),
   );
@@ -53,21 +57,24 @@ async function generateQuestions(
   return questionContentSchema.parse({ questions: normalizeQuestions(object, options), settings: options });
 }
 
-async function generateFlashcards(
+export async function generateFlashcards(
   passage: string,
   cefrLevel: CEFRLevel | null,
   rawOptions: unknown,
   jobId: string | undefined,
+  overrides: AiOverrides = {},
 ): Promise<FlashcardContent> {
   const options = flashcardGenerationOptionsSchema.parse(rawOptions ?? {});
   const { instructions, prompt } = buildFlashcardPrompt(passage.slice(0, PASSAGE_CHAR_LIMIT), options, cefrLevel);
 
-  const { object } = await trackAiCall({ jobId, feature: "artifact.flashcard", model: MODEL }, () =>
+  const model = overrides.model || ARTIFACT_MODEL;
+  const { object } = await trackAiCall({ jobId, feature: "artifact.flashcard", model }, () =>
     generateObject({
-      model: MODEL,
+      model: resolveModel(model, "artifact.flashcard", overrides),
+      temperature: overrides.temperature,
       schema: flashcardOutputSchema,
       abortSignal: timeoutFor(options.count),
-      instructions,
+      instructions: resolveInstructions(instructions, overrides),
       prompt,
     }),
   );

@@ -2,7 +2,7 @@ import { consumeQuota } from "@/server/modules/subscription";
 import { convertToModelMessages, generateId, streamText, type UIMessage } from "ai";
 import { requireOwnedPassage } from "@/server/modules/passage";
 import { MAX_TEXT_CHARS, type StudyChatLanguage } from "@/shared/studio/chat";
-import { getStudyChatSystemPrompt } from "./chat-prompts";
+import { buildStudyChatRequest } from "./chat-prompts";
 import {
   createChatMessage,
   deleteChatHistory,
@@ -58,25 +58,9 @@ export async function streamStudyChatForUser(params: {
 
   const historyMessages = await loadHistoryMessages(userId, passageId);
 
-  const passageContext = `
-Passage title: ${passage.title}
-Passage ID: ${passage.id}
-
-Passage content:
-${passage.content.slice(0, MAX_TEXT_CHARS)}
-  `.trim();
-
   const modelMessages = await convertToModelMessages([...historyMessages, ...messages]);
 
-  const result = streamText({
-    model: "deepseek/deepseek-v4.1-flash",
-    system: getStudyChatSystemPrompt(language),
-    messages: [
-      { role: "user", content: `Selected passage context:\n${passageContext}` },
-      ...modelMessages,
-    ],
-    temperature: 0.4,
-  });
+  const result = streamText(buildStudyChatRequest({ passage, language, messages: modelMessages }));
 
   // AI SDK documented persistence path: originalMessages and generateMessageId
   // keep message ids consistent between client and server.

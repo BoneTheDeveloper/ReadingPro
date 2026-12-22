@@ -67,6 +67,7 @@ const MESSAGES: Record<ErrorMessageKey, string> = {
   "vocabulary_quiz.not_found": "Không tìm thấy bài ôn.",
   "vocabulary_quiz.not_ready": "Bài ôn chưa tạo xong.",
   "ai.generation_failed": "AI không tạo được bài ôn. Vui lòng thử lại.",
+  "admin.required": "Trang này chỉ dành cho quản trị viên.",
   "plan.pro_required": "Tính năng này chỉ dành cho gói Pro.",
   "plan.quota_exceeded": "Bạn đã dùng hết lượt của gói trong kỳ này. Nâng cấp Pro hoặc chờ kỳ mới.",
   "payment.order_not_found": "Không tìm thấy đơn thanh toán.",

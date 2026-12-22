@@ -81,10 +81,11 @@ Scenario: Video has no usable transcript
   mechanically cleaned text, and a rewrite that drifts too far from its source is
   discarded rather than stored.
 - The import screen offers rewrite options before the source is chosen: target CEFR level
-  (auto B1–B2, A2–C1), tone, target length in words (150 up to the plan's ceiling) and
+  (default B1–B2, or A2–C1), tone, target length in words (150 up to the plan's ceiling) and
   fidelity to the source (close by default, or free rewrite).
 - Every source must be 50 words up to the plan's maximum (Free 3,000, Pro 12,000 words).
   The server checks this before spending quota; the client checks it first for a precise
   message. Limits live in `PLAN_PASSAGE_LIMITS` in `src/shared/plan/plans.ts`.
-  A chosen level becomes the passage's stored CEFR level. Schema:
+  A chosen level becomes the passage's stored CEFR level and is shown as its target. The
+  default stores no level. Schema:
   `passageGenerationOptionsSchema` in `src/shared/passage/schema.ts`.

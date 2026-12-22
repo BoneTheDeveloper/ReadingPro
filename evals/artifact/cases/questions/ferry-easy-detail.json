@@ -1,0 +1,13 @@
+{
+  "id": "ferry-easy-detail",
+  "note": "Easy detail questions with several numbers.",
+  "passage": "The island of Sennet has only one ferry, which crosses to the mainland three times a day. Last winter, storms cancelled 41 crossings, and shops ran short of fresh food twice. The island council then asked residents what should change. Most people did not want a bridge, because they feared it would bring too much traffic. Instead, they supported a larger ferry that can sail in stronger winds. The new boat will cost 7 million euros and should arrive in 2028. Until then, the council will keep an emergency store of flour, rice and medicine in the old school hall.",
+  "cefrLevel": "B1",
+  "options": {
+    "count": 5,
+    "difficulty": "EASY",
+    "focus": [
+      "DETAIL"
+    ]
+  }
+}

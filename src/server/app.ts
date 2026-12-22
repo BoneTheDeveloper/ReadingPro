@@ -14,6 +14,7 @@ import { chatRoutes } from "@/server/modules/chat/chat-routes";
 import { wordLookupRoutes } from "@/server/modules/word-lookup/word-lookup-routes";
 import { pronunciationRoutes } from "@/server/modules/pronunciation/pronunciation-routes";
 import { sepayWebhookRoutes, subscriptionRoutes } from "@/server/modules/subscription/subscription-routes";
+import { aiJobAdminRoutes } from "@/server/modules/ai-job/ai-job-routes";
 import type { AppEnv } from "@/server/env";
 
 // Session checks live on each module's router, never here, so /auth/* stays public.
@@ -34,6 +35,7 @@ const app = new Hono<AppEnv>()
   .route("/pronunciation", pronunciationRoutes)
   .route("/chat-messages", chatRoutes)
   .route("/subscription", subscriptionRoutes)
+  .route("/admin/ai", aiJobAdminRoutes)
   // Public: called by SePay, authenticated by its API key.
   .route("/webhooks/sepay", sepayWebhookRoutes)
   .notFound((c) => {

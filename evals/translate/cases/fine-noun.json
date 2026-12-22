@@ -1,0 +1,13 @@
+{
+  "id": "fine-noun",
+  "word": "fine",
+  "context": "He paid a fine for parking there.",
+  "expect": {
+    "translations": [
+      "tiền phạt",
+      "khoản phạt"
+    ],
+    "lemma": "fine",
+    "partOfSpeech": "NOUN"
+  }
+}

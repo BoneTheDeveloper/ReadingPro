@@ -14,7 +14,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "evals/**/*.test.ts"],
     globalSetup: "src/server/test/global-setup.ts",
     setupFiles: ["src/server/test/setup.ts"],
     // One database, so one file at a time.

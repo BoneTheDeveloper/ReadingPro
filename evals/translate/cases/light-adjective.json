@@ -1,0 +1,12 @@
+{
+  "id": "light-adjective",
+  "word": "lighter",
+  "context": "This bag is lighter than the old one.",
+  "expect": {
+    "translations": [
+      "nhẹ"
+    ],
+    "lemma": "light",
+    "partOfSpeech": "ADJECTIVE"
+  }
+}

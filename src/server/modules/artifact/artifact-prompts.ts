@@ -31,6 +31,15 @@ export const questionOutputSchema = z.object({
   ),
 });
 
+/**
+ * The schema for one request. A prompt line alone does not hold the model to the
+ * chosen formats or the count, and questions in another format are dropped.
+ */
+export function questionOutputSchemaFor(options: QuestionGenerationOptions) {
+  const question = questionOutputSchema.shape.questions.element.extend({ format: z.enum(options.formats) });
+  return z.object({ questions: z.array(question).length(options.count) });
+}
+
 export const flashcardOutputSchema = z.object({
   cards: z.array(
     z.object({
@@ -71,7 +80,10 @@ const FORMAT_RULES: Record<QuestionFormat, string> = {
 };
 
 function levelLine(cefrLevel: CEFRLevel | null) {
-  return cefrLevel ? `The passage is CEFR ${cefrLevel}; keep question language at or below that level.` : "";
+  // Without a chosen level a passage is written for B1-B2 readers.
+  return cefrLevel
+    ? `The passage is CEFR ${cefrLevel}; keep question language at or below that level.`
+    : "The passage is written for CEFR B1-B2 readers; keep question language at or below B2.";
 }
 
 // ─── Questions ─────────────────────────────────────────────────────

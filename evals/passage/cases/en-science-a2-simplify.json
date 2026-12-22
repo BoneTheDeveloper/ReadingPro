@@ -2,7 +2,6 @@
   "id": "en-science-a2-simplify",
   "note": "Dense English science text rewritten down to A2.",
   "sourceType": "TEXT",
-  "title": "How plants make food",
   "text": "Photosynthesis is the biochemical process through which chlorophyll-containing organisms convert light energy into chemical energy. Within the chloroplasts, light-dependent reactions split water molecules, releasing oxygen as a by-product and generating energy carriers. These carriers subsequently power the Calvin cycle, in which atmospheric carbon dioxide is incorporated into glucose. The resulting sugars sustain the plant's growth and, indirectly, nearly every food chain on Earth. Consequently, factors such as light intensity, temperature and carbon dioxide concentration substantially influence the rate at which this process occurs.",
   "options": {
     "targetLevel": "A2",
