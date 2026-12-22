@@ -1,9 +1,9 @@
 // Vocabulary quiz evals: the app's quiz prompt on the word lists in ./cases.
 // A judge solves each question without seeing the key.
 import { z } from "zod";
-import type { AiOverrides } from "@/server/lib/ai-overrides";
+import type { AiOverrides } from "@/server/modules/ai-job";
 import { generateQuizQuestions } from "@/server/modules/vocabulary/quiz/quiz-generator";
-import { assignTypes } from "@/server/modules/vocabulary/quiz/quiz-prompts";
+import { assignTypes } from "@/server/modules/vocabulary/quiz/quiz-tasks";
 import { PartOfSpeech } from "@/shared/enums";
 import { caseId, loadCases } from "../lib/cases";
 import { compareWithKey, solveQuestions } from "../lib/judge";
@@ -32,7 +32,7 @@ defineSuite({
   variants,
   run: async (testCase, overrides) => {
     const words = assignTypes(testCase.words.map((word) => ({ ...word, cardId: word.term })));
-    const questions = await generateQuizQuestions(words, undefined, overrides);
+    const questions = await generateQuizQuestions(words, { overrides });
     return {
       // The app shuffles options at random; sorting them lets the judge's answer be cached.
       questions: questions.map((question) => {

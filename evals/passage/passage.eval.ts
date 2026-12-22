@@ -1,17 +1,14 @@
 // Passage generation evals: every case in ./cases runs through the real
 // generation code (real models, no database), then code checks and a judge.
-import { resolveInstructions } from "@/server/lib/ai-overrides";
-import {
-  PASSAGE_DEFAULTS,
-  buildPassageInstructions,
-  generatePassageContent,
-} from "@/server/modules/passage/ingestion/generate";
+import { resolveAiTask } from "@/server/modules/ai-job/ai-task";
+import { generatePassageContent } from "@/server/modules/passage/ingestion/generate";
+import { passageContentTask } from "@/server/modules/passage/ingestion/passage-tasks";
 import { normalizeSource } from "@/server/modules/passage/ingestion/preprocess";
 import { passageGenerationOptionsSchema } from "@/shared/passage/schema";
 import { loadCases } from "../lib/cases";
 import { JUDGE_MODEL, judgePassage } from "../lib/judge";
 import { passageCaseSchema } from "../lib/passage-case";
-import { countWords, runChecks } from "../lib/scorers";
+import { check, countWords, runChecks } from "../lib/scorers";
 import { defineSuite } from "../lib/suite";
 import { passageVariants } from "./variants";
 
@@ -21,26 +18,32 @@ defineSuite({
   variants: passageVariants,
   run: async (testCase, overrides) => {
     const options = passageGenerationOptionsSchema.parse(testCase.options);
-    const generated = await generatePassageContent({
-      normalizedText: normalizeSource(testCase.sourceType, testCase.text),
-      options,
-      overrides,
-    });
+    const source = normalizeSource(testCase.sourceType, testCase.text);
+    const { title, content } = await generatePassageContent(source, options, { overrides });
     return {
-      content: generated.content,
-      metadata: generated.metadata,
-      words: countWords(generated.content),
+      content,
+      title,
+      words: countWords(content),
       setup: {
-        model: overrides.model || PASSAGE_DEFAULTS.model,
-        temperature: overrides.temperature ?? PASSAGE_DEFAULTS.temperature,
-        metadataModel: overrides.metadataModel || PASSAGE_DEFAULTS.metadataModel,
+        ...resolveAiTask(passageContentTask, { source, options }, overrides),
         judgeModel: JUDGE_MODEL,
-        instructions: resolveInstructions(buildPassageInstructions(options), overrides),
       },
     };
   },
-  checkNames: ["length_in_range", "completeness", "forbidden_content", "plain_text_format"],
-  check: (testCase, output) => runChecks(output.content, testCase),
+  checkNames: ["length_in_range", "completeness", "forbidden_content", "plain_text_format", "title_format"],
+  check: (testCase, { content, title }) => [
+    ...runChecks(content, testCase),
+    check(
+      "title_format",
+      [
+        !title && "no title",
+        title && title.length > 100 && "too long",
+        title && /[*#"]|title:/i.test(title) && "has markup",
+        /^\s*title\s*:/im.test(content) && "title line inside the passage",
+      ].filter((problem) => typeof problem === "string"),
+      title ?? "",
+    ),
+  ],
   judge: {
     criteria: ["cefr_simplicity", "fluency", "faithfulness", "tone_match", "task_requirements"],
     run: (testCase, output, model) => judgePassage(testCase, output.content, model),
@@ -51,6 +54,7 @@ defineSuite({
       label: "Requested options",
       value: `${testCase.options.targetLevel} · ${testCase.options.tone} · ${testCase.options.targetWords}w`,
     },
+    { label: "Title", value: output.title ?? "-" },
     { label: "Word count", value: output.words },
   ],
 });

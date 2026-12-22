@@ -1,7 +1,7 @@
 // LLM-as-judge for the qualities code cannot check: CEFR level, tone, fidelity
 // to the source and the case's own criteria. It grades against the case's
 // written `judge` expectation and must quote the reason for every verdict.
-import { generateObject, type LanguageModel } from "ai";
+import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 import type { PassageCase } from "./passage-case";
 
@@ -46,15 +46,15 @@ async function ask<T extends z.ZodType>(
   instructions: string,
   parts: string[],
 ): Promise<z.infer<T>> {
-  const { object } = await generateObject({
+  const { output } = await generateText({
     model,
-    schema,
+    output: Output.object({ schema }),
     abortSignal: AbortSignal.timeout(120_000),
     instructions,
     prompt: parts.join("\n\n"),
     temperature: 0,
   });
-  return object as z.infer<T>;
+  return output as z.infer<T>;
 }
 
 export async function judgePassage(

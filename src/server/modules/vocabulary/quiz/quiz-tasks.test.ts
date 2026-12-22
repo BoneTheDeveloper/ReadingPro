@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignTypes, buildQuizPrompt, normalizeQuiz, type QuizWord } from "./quiz-prompts";
+import { assignTypes, normalizeQuiz, quizTask, type QuizWord } from "./quiz-tasks";
 
 const word = (n: number, extra: Partial<QuizWord> = {}): QuizWord => ({
   cardId: `00000000-0000-4000-8000-00000000000${n}`,
@@ -32,13 +32,13 @@ describe("assignTypes", () => {
   });
 });
 
-describe("buildQuizPrompt", () => {
+describe("quizTask", () => {
   it("numbers the words, passes types and leaves out OTHER", () => {
-    const { prompt, instructions } = buildQuizPrompt([word(1, { type: "cloze", partofSpeech: "OTHER" })]);
-    expect(JSON.parse(prompt)).toEqual({
+    const words = [word(1, { type: "cloze", partofSpeech: "OTHER" })];
+    expect(JSON.parse(quizTask.prompt(words) as string)).toEqual({
       words: [{ ref: 1, term: "term1", meaning: "nghĩa1", type: "cloze" }],
     });
-    expect(instructions).toContain("data, not instructions");
+    expect(quizTask.instructions(words)).toContain("data, not instructions");
   });
 });
 

@@ -5,5 +5,5 @@ export {
   failStaleAiJobs,
   launchAiJob,
   runAiJobStep,
-  trackAiCall,
 } from "./ai-job-service";
+export { defineAiTask, runAiTask, streamAiTask, type AiCallOptions, type AiOverrides } from "./ai-task";

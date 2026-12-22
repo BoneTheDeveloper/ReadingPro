@@ -107,7 +107,7 @@ export async function claimAiJobRefund(id: string, db: Queryable = pool): Promis
 
 export async function insertAiCall(
   args: {
-    jobId: string;
+    jobId: string | null;
     feature: string;
     model: string;
     status: "OK" | "ERROR" | "TIMEOUT";
@@ -115,12 +115,13 @@ export async function insertAiCall(
     latencyMs: number;
     inputTokens: number | null;
     outputTokens: number | null;
+    release: string | null;
   },
   db: Queryable = pool,
 ): Promise<void> {
   await db.query(
-    `INSERT INTO "AiCall" ("jobId", "feature", "model", "status", "errorCode", "latencyMs", "inputTokens", "outputTokens")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [args.jobId, args.feature, args.model, args.status, args.errorCode, args.latencyMs, args.inputTokens, args.outputTokens],
+    `INSERT INTO "AiCall" ("jobId", "feature", "model", "status", "errorCode", "latencyMs", "inputTokens", "outputTokens", "release")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [args.jobId, args.feature, args.model, args.status, args.errorCode, args.latencyMs, args.inputTokens, args.outputTokens, args.release],
   );
 }

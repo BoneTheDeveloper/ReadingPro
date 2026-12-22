@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defineAiTask } from "@/server/modules/ai-job";
 import type { CEFRLevel } from "@/shared/enums";
 import {
   QuestionFormat,
@@ -9,7 +10,7 @@ import {
 } from "@/shared/studio/generation-options";
 
 /**
- * Prompt building for Studio artifacts. Each generation option maps to one
+ * The AI calls behind Studio artifacts. Each generation option maps to one
  * explicit instruction, so a change in the UI is a change in one line here.
  */
 
@@ -18,7 +19,7 @@ const TRUE_FALSE_NOT_GIVEN_OPTIONS = ["True", "False", "Not Given"] as const;
 // ─── Output schemas sent to the model ──────────────────────────────
 // Every field is required: structured-output models handle optional fields poorly.
 
-export const questionOutputSchema = z.object({
+const questionOutputSchema = z.object({
   questions: z.array(
     z.object({
       format: z.enum(QuestionFormat),
@@ -40,7 +41,7 @@ export function questionOutputSchemaFor(options: QuestionGenerationOptions) {
   return z.object({ questions: z.array(question).length(options.count) });
 }
 
-export const flashcardOutputSchema = z.object({
+const flashcardOutputSchema = z.object({
   cards: z.array(
     z.object({
       front: z.string(),
@@ -49,6 +50,16 @@ export const flashcardOutputSchema = z.object({
     }),
   ),
 });
+
+// ─── Settings both calls share ─────────────────────────────────────
+
+const MODEL = "openai/gpt-6-luna";
+const PASSAGE_CHAR_LIMIT = 10_000;
+
+type ArtifactInput<O> = { passage: string; cefrLevel: CEFRLevel | null; options: O };
+
+/** Larger sets take longer to write; give each item its own share of time. */
+const timeoutFor = (count: number) => 30_000 + count * 6_000;
 
 // ─── Shared fragments ──────────────────────────────────────────────
 
@@ -88,30 +99,34 @@ function levelLine(cefrLevel: CEFRLevel | null) {
 
 // ─── Questions ─────────────────────────────────────────────────────
 
-export function buildQuestionPrompt(passage: string, options: QuestionGenerationOptions, cefrLevel: CEFRLevel | null) {
-  const instructions = [
-    "You are an expert English reading teacher writing comprehension questions for language learners.",
-    "Questions test understanding, not memory, and must be answerable from the passage alone.",
-    "Spread questions across different parts of the passage. Never repeat a question.",
-    "",
-    "Formats to use (distribute roughly evenly across these, in any order):",
-    ...options.formats.map((f) => `- ${FORMAT_RULES[f]}`),
-    "",
-    `Difficulty — ${DIFFICULTY_QUESTIONS[options.difficulty]}`,
-    options.focus.length
-      ? `Focus the questions on: ${options.focus.map((f) => FOCUS[f]).join("; ")}.`
-      : "Cover a balanced mix of main idea, detail and inference.",
-    options.explanationLanguage === "VI"
-      ? "Write every explanation in Vietnamese. Questions and options stay in English."
-      : "Write every explanation in English.",
-    levelLine(cefrLevel),
-  ]
-    .filter((line) => line !== null)
-    .join("\n");
-
-  const prompt = `Write exactly ${options.count} questions for this passage:\n\n${passage}`;
-  return { instructions, prompt };
-}
+export const questionsTask = defineAiTask({
+  name: "artifact.question",
+  model: MODEL,
+  timeoutMs: ({ options }: ArtifactInput<QuestionGenerationOptions>) => timeoutFor(options.count),
+  schema: ({ options }) => questionOutputSchemaFor(options),
+  instructions: ({ options, cefrLevel }) =>
+    [
+      "You are an expert English reading teacher writing comprehension questions for language learners.",
+      "Questions test understanding, not memory, and must be answerable from the passage alone.",
+      "Spread questions across different parts of the passage. Never repeat a question.",
+      "",
+      "Formats to use (distribute roughly evenly across these, in any order):",
+      ...options.formats.map((f) => `- ${FORMAT_RULES[f]}`),
+      "",
+      `Difficulty — ${DIFFICULTY_QUESTIONS[options.difficulty]}`,
+      options.focus.length
+        ? `Focus the questions on: ${options.focus.map((f) => FOCUS[f]).join("; ")}.`
+        : "Cover a balanced mix of main idea, detail and inference.",
+      options.explanationLanguage === "VI"
+        ? "Write every explanation in Vietnamese. Questions and options stay in English."
+        : "Write every explanation in English.",
+      levelLine(cefrLevel),
+    ]
+      .filter((line) => line !== null)
+      .join("\n"),
+  prompt: ({ passage, options }) =>
+    `Write exactly ${options.count} questions for this passage:\n\n${passage.slice(0, PASSAGE_CHAR_LIMIT)}`,
+});
 
 /** Repairs what the model commonly gets wrong, then trims to the requested count. */
 export function normalizeQuestions(
@@ -140,22 +155,26 @@ const BACK: Record<FlashcardGenerationOptions["back"], string> = {
   EN_DEFINITION: "Back: a simple English definition or answer a learner can understand, short (max ~20 words).",
 };
 
-export function buildFlashcardPrompt(passage: string, options: FlashcardGenerationOptions, cefrLevel: CEFRLevel | null) {
-  const instructions = [
-    "You are an expert English teacher making flashcards for language learners.",
-    `Cards cover ${CONTENT_TYPE[options.contentType]}`,
-    BACK[options.back],
-    options.withExample
-      ? 'example: one natural English sentence using the front; prefer the sentence from the passage.'
-      : 'example: always an empty string "".',
-    `Difficulty — ${DIFFICULTY_CARDS[options.difficulty]}`,
-    "Every card is distinct; never repeat the same item.",
-    levelLine(cefrLevel),
-  ].join("\n");
-
-  const prompt = `Make exactly ${options.count} flashcards from this passage:\n\n${passage}`;
-  return { instructions, prompt };
-}
+export const flashcardsTask = defineAiTask({
+  name: "artifact.flashcard",
+  model: MODEL,
+  timeoutMs: ({ options }: ArtifactInput<FlashcardGenerationOptions>) => timeoutFor(options.count),
+  schema: () => flashcardOutputSchema,
+  instructions: ({ options, cefrLevel }) =>
+    [
+      "You are an expert English teacher making flashcards for language learners.",
+      `Cards cover ${CONTENT_TYPE[options.contentType]}`,
+      BACK[options.back],
+      options.withExample
+        ? 'example: one natural English sentence using the front; prefer the sentence from the passage.'
+        : 'example: always an empty string "".',
+      `Difficulty — ${DIFFICULTY_CARDS[options.difficulty]}`,
+      "Every card is distinct; never repeat the same item.",
+      levelLine(cefrLevel),
+    ].join("\n"),
+  prompt: ({ passage, options }) =>
+    `Make exactly ${options.count} flashcards from this passage:\n\n${passage.slice(0, PASSAGE_CHAR_LIMIT)}`,
+});
 
 export function normalizeFlashcards(
   output: z.infer<typeof flashcardOutputSchema>,

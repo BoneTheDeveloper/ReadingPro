@@ -11,7 +11,7 @@ import {
   failStaleAiJobs,
   launchAiJob,
   runAiJobStep,
-  trackAiCall,
+  startAiCall,
 } from "./ai-job-service";
 
 const userIds: string[] = [];
@@ -156,10 +156,9 @@ describe("AI call tracking", () => {
     const jobId = await launch(userId, entityId);
     const call = { jobId, feature: "passage.content", model: "test/model" };
 
-    const result = await trackAiCall(call, async () => ({ text: "ok", usage: { inputTokens: 120, outputTokens: 40 } }));
-    await expect(trackAiCall(call, async () => Promise.reject(timeout()))).rejects.toThrow();
+    await startAiCall(call).succeed({ inputTokens: 120, outputTokens: 40 });
+    await startAiCall(call).fail(timeout());
 
-    expect(result.text).toBe("ok");
     const rows = await calls(jobId);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ status: "OK", errorCode: null, inputTokens: 120, outputTokens: 40, model: "test/model" });
@@ -167,17 +166,20 @@ describe("AI call tracking", () => {
     expect(rows[0].latencyMs).toBeGreaterThanOrEqual(0);
   });
 
-  it("records nothing without a job, and never fails the call over a bad record", async () => {
-    const result = await trackAiCall({ jobId: undefined, feature: "passage.content", model: "test/model" }, async () => ({
-      usage: undefined,
-    }));
-    expect(result).toEqual({ usage: undefined });
+  it("records only the first outcome of a call", async () => {
+    const { userId, entityId } = await setup();
+    const jobId = await launch(userId, entityId);
+    const call = startAiCall({ jobId, feature: "chat.answer", model: "test/model" });
+    await call.fail(new Error("stream broke"));
+    await call.succeed({ inputTokens: 1, outputTokens: 1 });
 
-    // A job id that does not exist breaks the insert's foreign key; the call still succeeds.
-    const orphan = await trackAiCall(
-      { jobId: "00000000-0000-0000-0000-000000000000", feature: "passage.content", model: "test/model" },
-      async () => ({ value: 1, usage: undefined }),
-    );
-    expect(orphan.value).toBe(1);
+    const rows = await calls(jobId);
+    expect(rows.map((row) => row.status)).toEqual(["ERROR"]);
+  });
+
+  it("never fails the call over a bad record", async () => {
+    // A job id that does not exist breaks the insert's foreign key.
+    const orphan = { jobId: "00000000-0000-0000-0000-000000000000", feature: "passage.content", model: "test/model" };
+    await expect(startAiCall(orphan).succeed(undefined)).resolves.toBeUndefined();
   });
 });

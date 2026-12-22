@@ -219,6 +219,6 @@ Spoken transcript with fillers and run-on speech; must drop the speech artifacts
 
 **Judge criteria:** CEFR B2, friendly but clean prose with full sentences. Keeps the three habits in order: water first, no phone for thirty minutes, write three tasks (not ten). Drops channel talk and filler words.
 
-**Check when reviewing:** The current prompt fails this case: it keeps the channel greeting and the request for comments.
+**Check when reviewing:** The prompt used to fail this case: it kept the channel greeting and the request for comments.
 
 - [ ] Approved

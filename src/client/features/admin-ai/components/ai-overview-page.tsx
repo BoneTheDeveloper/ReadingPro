@@ -183,7 +183,7 @@ const STATUS_STYLE: Record<Status, { label: string; icon: typeof CheckCircle2; c
 function StatTile({ label, value, detail, status }: { label: string; value: string; detail?: string; status?: Status }) {
   const style = status && STATUS_STYLE[status];
   return (
-    <div className="rounded-2xl border border-border bg-surface p-4">
+    <div className="rounded-md border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <p className="text-sm text-muted-foreground">{label}</p>
         {style && (
@@ -206,7 +206,7 @@ function Panel({ title, description, children }: { title: string; description?: 
         <h2 className="text-base font-semibold">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
       </div>
-      <div className="rounded-2xl border border-border bg-surface">{children}</div>
+      <div className="rounded-md border border-border bg-surface">{children}</div>
     </section>
   );
 }
@@ -286,7 +286,7 @@ function DailyCalls({ data }: { data: AiOverview }) {
               className="w-full max-w-10 rounded-t-[4px] bg-primary"
               style={{ height: day.calls ? `max(2px, ${(day.calls / max) * 100}%)` : 0 }}
             />
-            <div className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg border border-border bg-surface-elevated px-3 py-2 text-xs shadow-md group-hover:block">
+            <div className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-sm border border-border bg-surface-elevated px-3 py-2 text-xs shadow-md group-hover:block">
               <p className="font-semibold">{shortDay(day.day)}</p>
               <p className="tabular-nums">{number.format(day.calls)} lượt gọi</p>
               <p className="tabular-nums text-muted-foreground">
@@ -302,7 +302,7 @@ function DailyCalls({ data }: { data: AiOverview }) {
       </div>
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Xem dạng bảng</summary>
-        <div className="mt-2 rounded-lg border border-border">
+        <div className="mt-2 rounded-sm border border-border">
           <Table
             empty="Không có dữ liệu."
             head={["Ngày", "Lượt gọi", "Lỗi", "Timeout"]}

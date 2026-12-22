@@ -18,7 +18,7 @@ import { startOfDayInTimeZone } from "../fsrs-scheduler";
 import { applyRating } from "../review/review-service";
 import { loadStudyUser } from "../review/study-day";
 import { findSetForUser } from "../sets/vocabulary-set-repository";
-import { assignTypes, shuffle } from "./quiz-prompts";
+import { assignTypes, shuffle } from "./quiz-tasks";
 import {
   findQuizForUser,
   finishQuiz,

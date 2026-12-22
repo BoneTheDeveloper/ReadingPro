@@ -1,9 +1,8 @@
-// Study chat evals: one question per case, answered with the chat route's own
-// request (without streaming or saving).
-import { generateText } from "ai";
+// Study chat evals: one question per case, answered by the chat route's own
+// task (without streaming or saving).
 import { z } from "zod";
-import { resolveInstructions, resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
-import { buildStudyChatRequest } from "@/server/modules/chat/chat-prompts";
+import { runAiTask, type AiOverrides } from "@/server/modules/ai-job";
+import { studyChatTask } from "@/server/modules/chat/chat-tasks";
 import { caseId, loadCases } from "../lib/cases";
 import { judgeChatAnswer } from "../lib/judge";
 import { check } from "../lib/scorers";
@@ -26,20 +25,16 @@ defineSuite({
   cases: loadCases(new URL("./cases/", import.meta.url), schema),
   variants,
   run: async (testCase, overrides) => {
-    const request = buildStudyChatRequest({
-      passage: { id: testCase.id, ...testCase.passage },
-      language: testCase.language,
-      messages: [{ role: "user", content: testCase.question }],
-    });
-    const model = overrides.model || request.model;
-    const { text } = await generateText({
-      ...request,
-      model: resolveModel(model, "chat.answer", overrides),
-      system: resolveInstructions(request.system, overrides),
-      temperature: overrides.temperature ?? request.temperature,
-      abortSignal: AbortSignal.timeout(120_000),
-    });
-    return { answer: text.trim(), model };
+    const answer = await runAiTask(
+      studyChatTask,
+      {
+        passage: { id: testCase.id, ...testCase.passage },
+        language: testCase.language,
+        messages: [{ role: "user", content: testCase.question }],
+      },
+      { overrides },
+    );
+    return { answer: answer.trim(), model: overrides.model || studyChatTask.model };
   },
   checkNames: ["plain_text_format"],
   // The interface shows plain text, so the prompt forbids Markdown.
