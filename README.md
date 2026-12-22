@@ -188,29 +188,51 @@ pnpm lint
 pnpm check:workflow-bundle   # Vercel build, then loads the workflow step and flow bundles
 ```
 
-**AI evals** run the real passage generation against hand-written cases in
-`evals/passage/cases/`, one JSON file per case, using
-[Evalite](https://v1.evalite.dev/). Deterministic checks and an LLM judge score
-each output, one score per criterion with its reason. Evals call real models
-through AI Gateway, so they need `AI_GATEWAY_API_KEY` and cost money. They are
-not part of `pnpm test`.
+**AI evals** run the app's real prompts against hand-written cases, one JSON
+file per case, using [Evalite](https://v1.evalite.dev/). Code checks and an LLM
+judge score each output, one score per criterion with its reason. Evals call
+real models through AI Gateway, so they need `AI_GATEWAY_API_KEY` and cost
+money. They need no database and are not part of `pnpm test`.
+
+| Suite | Cases | Judged by |
+|---|---|---|
+| `evals/passage` | 10 | CEFR simplicity, fluency, faithfulness, tone, task requirements |
+| `evals/artifact` | 5 question sets, 5 flashcard decks | answer correctness, single correct answer; card meaning correctness |
+| `evals/quiz` | 5 word lists | answer correctness, single correct answer |
+| `evals/translate` | 15 words | code only: meaning, lemma and part-of-speech accuracy |
+| `evals/chat` | 5 questions | faithfulness, answer relevancy, language match |
 
 ```bash
-pnpm eval                                  # all cases, results in the terminal
-pnpm eval:ui                               # all cases, then browse them on http://localhost:3006
-EVAL_CASE=en-short-no-padding pnpm eval    # one case
-EVAL_JUDGE_MODEL=google/gemini-2.5-pro pnpm eval   # another judge model
-pnpm eval -- --noCache                     # call the models again instead of reusing cached answers
+pnpm eval                                        # every suite
+pnpm eval:ui                                     # every suite, then browse on http://localhost:3006
+pnpm exec evalite run evals/chat                 # one suite
+EVAL_CASE=en-short-no-padding pnpm eval          # one case
+EVAL_TRIALS=3 pnpm eval                          # three samples of every case
+EVAL_JUDGE_MODEL=google/gemini-2.5-pro pnpm eval # another judge model
+pnpm eval -- --noCache                           # call the models again
 ```
 
-Every model call (passage, metadata, judge) is traced, so the UI shows each
-step's full prompt, output, tokens and time. Runs are kept in
-`evals/.evalite.db` (not committed), and the UI's History tab compares a run
-with earlier ones. To compare models, prompts or temperatures, add a variant to
-`evals/passage/variants.ts`; each variant runs every case and shows up as its
-own run. Evalite caches model answers by request, so a rerun with the same
-setup costs nothing but also does not sample the model again.
-The rules for writing a case are at the top of `evals/lib/passage-case.ts`.
+The routine after changing a prompt or model:
+
+1. Add it as a variant (`evals/passage/variants.ts`, or the `variants` list at
+   the top of a suite file). Each variant runs every case.
+2. Run once while working, and with `EVAL_TRIALS=3` before choosing a setup.
+3. Compare scores, cost and time. Each case has time and cost columns, and the
+   terminal prints one summary line per variant.
+4. Open the failed cases and read the reasons before deciding. The judge can be
+   wrong.
+5. When the app produces a bad output, write a new case for it by hand, without
+   user data.
+
+Every model call is traced with its prompt, output, tokens and time. Runs are
+kept in `evals/.evalite.db` (not committed), and the UI's History tab compares a
+run with earlier ones. Evalite caches answers by request: a cached call costs
+nothing and shows its original cost marked `(cached)`, but it does not sample
+the model again.
+
+Evalite is archived and pinned at `1.0.0-beta.16`. Cases, checks and judges do
+not import it (only `evals/lib/suite.ts` and `evals/lib/usage.ts` do), so they
+can move to another runner.
 
 Tests use the local database and only refuse to run when `DATABASE_URL` is not
 on `localhost`. The word-lookup tests read the imported dictionary, so run

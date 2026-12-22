@@ -4,12 +4,7 @@ import {
   flashcardGenerationOptionsSchema,
   questionGenerationOptionsSchema,
 } from "@/shared/studio/generation-options";
-import {
-  buildFlashcardPrompt,
-  buildQuestionPrompt,
-  normalizeFlashcards,
-  normalizeQuestions,
-} from "./artifact-prompts";
+import { buildFlashcardPrompt, buildQuestionPrompt, normalizeFlashcards, normalizeQuestions, questionOutputSchemaFor } from "./artifact-prompts";
 
 const q = (over: Partial<Parameters<typeof normalizeQuestions>[0]["questions"][number]> = {}) => ({
   format: "MULTIPLE_CHOICE" as const,
@@ -99,5 +94,19 @@ describe("flashcard generation", () => {
   it("still reads 5-card decks saved without examples", () => {
     const old = { cards: Array.from({ length: 5 }, (_, i) => ({ front: `f${i}`, back: `b${i}` })) };
     expect(flashcardContentSchema.parse(old).cards).toHaveLength(5);
+  });
+});
+
+describe("questionOutputSchemaFor", () => {
+  const options = questionGenerationOptionsSchema.parse({ count: 1, formats: ["TRUE_FALSE_NOT_GIVEN"] });
+  const item = { text: "t", options: ["True"], correctIndex: 0, sourceText: "s", explanation: "e" };
+  const parses = (...formats: string[]) =>
+    questionOutputSchemaFor(options).safeParse({ questions: formats.map((format) => ({ ...item, format })) }).success;
+
+  it("accepts only the chosen formats and the exact count", () => {
+    expect(parses("TRUE_FALSE_NOT_GIVEN")).toBe(true);
+    expect(parses("MULTIPLE_CHOICE")).toBe(false);
+    expect(parses()).toBe(false);
+    expect(parses("TRUE_FALSE_NOT_GIVEN", "TRUE_FALSE_NOT_GIVEN")).toBe(false);
   });
 });

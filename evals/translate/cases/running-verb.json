@@ -1,0 +1,12 @@
+{
+  "id": "running-verb",
+  "word": "running",
+  "context": "She is running to catch the bus.",
+  "expect": {
+    "translations": [
+      "chạy"
+    ],
+    "lemma": "run",
+    "partOfSpeech": "VERB"
+  }
+}

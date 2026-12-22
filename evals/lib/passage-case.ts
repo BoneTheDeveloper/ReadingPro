@@ -10,15 +10,14 @@
 //   with the floor lowered for a source shorter than the target, because the
 //   prompt forbids padding.
 // - The file name must equal the case `id`.
-import { readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
 import { z } from "zod";
 import { passageGenerationOptionsSchema } from "@/shared/passage/schema";
+import { caseId } from "./cases";
 
 const cefrLevel = z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]);
 
 export const passageCaseSchema = z.object({
-  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "kebab-case id"),
+  id: caseId,
   note: z.string().min(1),
   // A YOUTUBE case carries its transcript as text: evals never fetch from YouTube.
   sourceType: z.enum(["TEXT", "PDF", "YOUTUBE"]),
@@ -34,16 +33,3 @@ export const passageCaseSchema = z.object({
 });
 
 export type PassageCase = z.infer<typeof passageCaseSchema>;
-
-/** Reads and validates every case in `dir`; any invalid file fails the whole load. */
-export function loadPassageCases(dir: string): PassageCase[] {
-  const files = readdirSync(dir).filter((file) => file.endsWith(".json")).sort();
-  return files.map((file) => {
-    const parsed = passageCaseSchema.safeParse(JSON.parse(readFileSync(join(dir, file), "utf8")));
-    if (!parsed.success) throw new Error(`${file}: ${z.prettifyError(parsed.error)}`);
-    if (parsed.data.id !== basename(file, ".json")) {
-      throw new Error(`${file}: id "${parsed.data.id}" must match the file name`);
-    }
-    return parsed.data;
-  });
-}

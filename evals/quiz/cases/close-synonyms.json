@@ -1,0 +1,36 @@
+{
+  "id": "close-synonyms",
+  "note": "Similar words must not become distractors for each other.",
+  "words": [
+    {
+      "term": "increase",
+      "translation": "tăng lên",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "raise",
+      "translation": "nâng lên",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "rise",
+      "translation": "mọc lên, tăng",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "expand",
+      "translation": "mở rộng",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "extend",
+      "translation": "kéo dài",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    }
+  ]
+}

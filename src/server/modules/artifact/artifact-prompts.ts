@@ -31,6 +31,15 @@ export const questionOutputSchema = z.object({
   ),
 });
 
+/**
+ * The schema for one request. A prompt line alone does not hold the model to the
+ * chosen formats or the count, and questions in another format are dropped.
+ */
+export function questionOutputSchemaFor(options: QuestionGenerationOptions) {
+  const question = questionOutputSchema.shape.questions.element.extend({ format: z.enum(options.formats) });
+  return z.object({ questions: z.array(question).length(options.count) });
+}
+
 export const flashcardOutputSchema = z.object({
   cards: z.array(
     z.object({

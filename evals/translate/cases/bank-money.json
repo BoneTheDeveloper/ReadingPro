@@ -1,0 +1,12 @@
+{
+  "id": "bank-money",
+  "word": "banks",
+  "context": "Most banks close early on Friday.",
+  "expect": {
+    "translations": [
+      "ngân hàng"
+    ],
+    "lemma": "bank",
+    "partOfSpeech": "NOUN"
+  }
+}

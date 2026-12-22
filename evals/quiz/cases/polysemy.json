@@ -1,0 +1,30 @@
+{
+  "id": "polysemy",
+  "note": "Words with several meanings; the stored meaning must be tested.",
+  "words": [
+    {
+      "term": "bank",
+      "translation": "bờ sông",
+      "partofSpeech": "NOUN",
+      "contextSentence": "We sat on the bank of the river."
+    },
+    {
+      "term": "light",
+      "translation": "nhẹ",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": null
+    },
+    {
+      "term": "book",
+      "translation": "đặt trước",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "fine",
+      "translation": "tiền phạt",
+      "partofSpeech": "NOUN",
+      "contextSentence": null
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "bees-medium-mixed",
+  "note": "All three formats; the cause of the bigger harvest is uncertain.",
+  "passage": "Every spring, the Riverside community garden puts two new beehives behind its greenhouse. Volunteers check the hives once a week and record the weight of each one. In 2025 the hives produced 38 kilograms of honey, almost twice as much as the year before. The coordinator, Maya Lindqvist, believes the increase came from the wildflower strip that volunteers planted along the eastern fence. However, the summer was also unusually warm, so the team cannot be sure which change mattered more. The garden sells most of the honey at its autumn market and uses the money to buy seeds. A few jars are given to the primary school next door, where children learn how bees carry pollen from one plant to another.",
+  "cefrLevel": "B1",
+  "options": {
+    "count": 5,
+    "formats": [
+      "MULTIPLE_CHOICE",
+      "TRUE_FALSE_NOT_GIVEN",
+      "FILL_BLANK"
+    ]
+  }
+}

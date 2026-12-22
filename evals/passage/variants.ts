@@ -7,13 +7,7 @@
 //   { name: "gpt-4o-mini", overrides: { model: "openai/gpt-4o-mini" } }
 //   { name: "cooler", overrides: { temperature: 0 } }
 //   { name: "new prompt", overrides: { instructions: "..." } }
-import type { PassageGenerationOverrides } from "@/server/modules/passage/ingestion/generate";
+import { PASSAGE_DEFAULTS, type PassageGenerationOverrides } from "@/server/modules/passage/ingestion/generate";
+import { defaultVariant, type Variant } from "../lib/suite";
 
-export type PassageVariant = {
-  name: string;
-  overrides: Omit<PassageGenerationOverrides, "wrapModel">;
-  /** Run only this variant while iterating on it. */
-  only?: boolean;
-};
-
-export const passageVariants: PassageVariant[] = [{ name: "app default", overrides: {} }];
+export const passageVariants: Variant<Omit<PassageGenerationOverrides, "wrapModel">>[] = [defaultVariant(PASSAGE_DEFAULTS.model)];

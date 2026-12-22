@@ -1,0 +1,30 @@
+{
+  "id": "phrases",
+  "note": "Multi-word terms and unknown part of speech.",
+  "words": [
+    {
+      "term": "look after",
+      "translation": "chăm sóc",
+      "partofSpeech": "PHRASE",
+      "contextSentence": null
+    },
+    {
+      "term": "run short of",
+      "translation": "cạn dần, thiếu",
+      "partofSpeech": "PHRASE",
+      "contextSentence": null
+    },
+    {
+      "term": "carry out",
+      "translation": "tiến hành",
+      "partofSpeech": "PHRASE",
+      "contextSentence": null
+    },
+    {
+      "term": "in advance",
+      "translation": "trước, sớm",
+      "partofSpeech": "OTHER",
+      "contextSentence": null
+    }
+  ]
+}

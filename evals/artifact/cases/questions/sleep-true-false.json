@@ -1,0 +1,12 @@
+{
+  "id": "sleep-true-false",
+  "note": "True / False / Not Given only.",
+  "passage": "Many students stay awake late before an exam, hoping that a few extra hours of study will raise their score. Research on memory suggests that this is often a poor choice. During sleep, the brain replays what it learned during the day and moves it into longer-term storage. A tired student may also read the same page several times without understanding it. Teachers therefore recommend short study sessions spread over several days, followed by a normal night of sleep. This method does not feel as intense as a long night of work, but it usually produces better results.",
+  "cefrLevel": "B2",
+  "options": {
+    "count": 5,
+    "formats": [
+      "TRUE_FALSE_NOT_GIVEN"
+    ]
+  }
+}

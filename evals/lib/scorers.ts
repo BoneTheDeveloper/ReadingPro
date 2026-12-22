@@ -28,7 +28,7 @@ export function lengthWindow(testCase: PassageCase): { min: number; max: number 
 export function checkLength(output: string, testCase: PassageCase): CheckResult {
   const words = countWords(output);
   const { min, max } = lengthWindow(testCase);
-  return { name: "length", pass: words >= min && words <= max, detail: `${words} words, expected ${min}-${max}` };
+  return { name: "length_in_range", pass: words >= min && words <= max, detail: `${words} words, expected ${min}-${max}` };
 }
 
 /** An item may list accepted spellings separated by "|", such as "27%|27 percent". */
@@ -38,7 +38,7 @@ export function checkMustKeep(output: string, testCase: PassageCase): CheckResul
     (item) => !item.split("|").some((spelling) => text.includes(fold(spelling.trim()))),
   );
   return {
-    name: "mustKeep",
+    name: "completeness",
     pass: missing.length === 0,
     detail: missing.length === 0 ? "all kept" : `missing: ${missing.join(", ")}`,
   };
@@ -49,7 +49,7 @@ export function checkMustNotContain(output: string, testCase: PassageCase): Chec
   const text = ` ${fold(output).replace(/\s+/g, " ")} `;
   const found = testCase.expect.mustNotContain.filter((item) => text.includes(fold(item)));
   return {
-    name: "mustNotContain",
+    name: "forbidden_content",
     pass: found.length === 0,
     detail: found.length === 0 ? "none found" : `found: ${found.join(", ")}`,
   };
@@ -61,7 +61,7 @@ export function checkPlainPassage(output: string): CheckResult {
   if (/^\s*#/m.test(output)) problems.push("markdown heading");
   if (/\*\*|__|^\s*[-*] /m.test(output)) problems.push("markdown emphasis or list");
   if (/^\s*(title|here is|here's|sure)\b/i.test(output)) problems.push("title or preamble");
-  return { name: "plainPassage", pass: problems.length === 0, detail: problems.join(", ") || "plain prose" };
+  return { name: "plain_text_format", pass: problems.length === 0, detail: problems.join(", ") || "plain prose" };
 }
 
 /** Only for cases that pin the CEFR label the app stores (AUTO level). */
@@ -69,7 +69,7 @@ export function checkCefrLabel(label: string | null | undefined, testCase: Passa
   const allowed = testCase.expect.allowedCefr;
   if (!allowed) return null;
   return {
-    name: "cefrLabel",
+    name: "cefr_label",
     pass: label != null && allowed.includes(label as (typeof allowed)[number]),
     detail: `label ${label ?? "none"}, allowed ${allowed.join("/")}`,
   };
@@ -84,3 +84,27 @@ export function runChecks(output: string, cefrLabel: string | null | undefined, 
     checkCefrLabel(cefrLabel, testCase),
   ].filter((check): check is CheckResult => check !== null);
 }
+
+/**
+ * True when the text uses the term, allowing regular endings: every word of the
+ * term must start some word of the text, give or take its last two letters.
+ * Irregular forms (go, went) do not match.
+ */
+export function containsForm(text: string, term: string): boolean {
+  const split = (value: string) => fold(value).split(/[^a-z0-9]+/).filter(Boolean);
+  const words = split(text);
+  const wanted = split(term);
+  return (
+    wanted.length > 0 &&
+    wanted.every((part) => {
+      const stem = part.slice(0, Math.max(3, part.length - 2));
+      return words.some((word) => word.startsWith(stem));
+    })
+  );
+}
+
+export const check = (name: string, problems: string[], fine: string): CheckResult => ({
+  name,
+  pass: problems.length === 0,
+  detail: problems.join("; ") || fine,
+});

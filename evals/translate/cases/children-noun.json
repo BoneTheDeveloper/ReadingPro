@@ -1,0 +1,14 @@
+{
+  "id": "children-noun",
+  "word": "children",
+  "context": "The children planted seeds in the garden.",
+  "expect": {
+    "translations": [
+      "trẻ",
+      "đứa trẻ",
+      "con"
+    ],
+    "lemma": "child",
+    "partOfSpeech": "NOUN"
+  }
+}

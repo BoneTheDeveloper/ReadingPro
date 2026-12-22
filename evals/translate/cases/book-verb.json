@@ -1,0 +1,12 @@
+{
+  "id": "book-verb",
+  "word": "booked",
+  "context": "We booked two seats for the evening show.",
+  "expect": {
+    "translations": [
+      "đặt"
+    ],
+    "lemma": "book",
+    "partOfSpeech": "VERB"
+  }
+}

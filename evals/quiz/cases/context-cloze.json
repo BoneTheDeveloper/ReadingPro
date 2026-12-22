@@ -1,0 +1,30 @@
+{
+  "id": "context-cloze",
+  "note": "Every word has a sentence, so all are cloze.",
+  "words": [
+    {
+      "term": "shortage",
+      "translation": "sự thiếu hụt",
+      "partofSpeech": "NOUN",
+      "contextSentence": "The storm caused a shortage of fresh food."
+    },
+    {
+      "term": "cancel",
+      "translation": "hủy bỏ",
+      "partofSpeech": "VERB",
+      "contextSentence": "They had to cancel the morning crossing."
+    },
+    {
+      "term": "intense",
+      "translation": "căng thẳng, dữ dội",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": "A long night of study feels intense."
+    },
+    {
+      "term": "storage",
+      "translation": "sự lưu trữ",
+      "partofSpeech": "NOUN",
+      "contextSentence": "The brain moves memories into longer-term storage."
+    }
+  ]
+}

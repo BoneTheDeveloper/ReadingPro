@@ -1,0 +1,14 @@
+{
+  "id": "run-manage",
+  "word": "runs",
+  "context": "My uncle runs a small bakery.",
+  "expect": {
+    "translations": [
+      "điều hành",
+      "quản lý",
+      "kinh doanh"
+    ],
+    "lemma": "run",
+    "partOfSpeech": "VERB"
+  }
+}

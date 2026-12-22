@@ -1,17 +1,18 @@
-import { generateObject, generateText, type LanguageModel } from "ai";
+import { generateObject, generateText } from "ai";
 import {
   passageGenerationOptionsSchema,
   passageMetadataSchema,
   type PassageGenerationOptions,
   type PassageMetadata,
 } from "@/shared/passage/schema";
+import { resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
 import { AppError } from "@/server/lib/errors";
 import { trackAiCall } from "@/server/modules/ai-job";
 import { completePassageProcessing } from "../passage-repository";
 import { takeWords, titleFromContent } from "./text";
 
-const MODEL = "deepseek/deepseek-v4.1-flash";
-const METADATA_MODEL = "openai/gpt-4o-mini";
+const MODEL = "deepseek/deepseek-v4.1-flash-1214";
+const METADATA_MODEL = "openai/gpt-6-luna";
 const AI_TIMEOUT_MS = 170_000;
 
 const METADATA_SAMPLE_WORDS = 500;
@@ -78,13 +79,9 @@ Return only the passage. No preamble, no commentary, no markdown, no title.`;
  * What evals may change about each AI step; the app never passes these. Unset
  * fields keep the app's values. `wrapModel` lets an eval trace every call.
  */
-export type PassageGenerationOverrides = {
-  model?: string;
-  instructions?: string;
-  temperature?: number;
+export type PassageGenerationOverrides = AiOverrides & {
   metadataModel?: string;
   metadataTemperature?: number;
-  wrapModel?: (modelId: string) => LanguageModel;
 };
 
 /** The values each step runs with when nothing is overridden. */
@@ -95,9 +92,6 @@ export const PASSAGE_DEFAULTS = {
   metadataTemperature: 0.2,
 } as const;
 
-const resolveModel = (modelId: string, overrides: PassageGenerationOverrides): LanguageModel =>
-  overrides.wrapModel ? overrides.wrapModel(modelId) : modelId;
-
 async function generateMetadata(
   sample: string,
   jobId: string | undefined,
@@ -106,7 +100,7 @@ async function generateMetadata(
   const model = overrides.metadataModel || METADATA_MODEL;
   const { object } = await trackAiCall({ jobId, feature: "passage.metadata", model }, () =>
     generateObject({
-      model: resolveModel(model, overrides),
+      model: resolveModel(model, "passage.metadata", overrides),
       schema: passageMetadataSchema,
       abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
       instructions: METADATA_INSTRUCTIONS,
@@ -127,7 +121,7 @@ async function generatePassage(
   const model = overrides.model || MODEL;
   const { text: content } = await trackAiCall({ jobId, feature: "passage.content", model }, () =>
     generateText({
-      model: resolveModel(model, overrides),
+      model: resolveModel(model, "passage.content", overrides),
       abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
       instructions: overrides.instructions || buildPassageInstructions(options),
       prompt: text,

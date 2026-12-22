@@ -1,0 +1,12 @@
+{
+  "id": "decision-noun",
+  "word": "decisions",
+  "context": "Good decisions take time.",
+  "expect": {
+    "translations": [
+      "quyết định"
+    ],
+    "lemma": "decision",
+    "partOfSpeech": "NOUN"
+  }
+}
