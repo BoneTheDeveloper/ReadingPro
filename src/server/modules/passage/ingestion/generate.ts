@@ -5,20 +5,22 @@ import {
   type PassageGenerationOptions,
   type PassageMetadata,
 } from "@/shared/passage/schema";
+import { resolveInstructions, resolveModel, type AiOverrides } from "@/server/lib/ai-overrides";
 import { AppError } from "@/server/lib/errors";
+import { trackAiCall } from "@/server/modules/ai-job";
 import { completePassageProcessing } from "../passage-repository";
 import { takeWords, titleFromContent } from "./text";
 
-const MODEL = "deepseek/deepseek-v4.1-flash";
-const METADATA_MODEL = "openai/gpt-4o-mini";
+const MODEL = "deepseek/deepseek-v4.1-flash-1214";
+const METADATA_MODEL = "openai/gpt-6-luna";
 const AI_TIMEOUT_MS = 170_000;
 
 const METADATA_SAMPLE_WORDS = 500;
 
-const METADATA_INSTRUCTIONS = `You label English passages for language learners.
+const METADATA_INSTRUCTIONS = `You write titles for passages that language learners read.
 
 The text you receive is the OPENING of a longer passage, not the whole passage.
-Judge the topic and level from exactly what is there. Never guess at what the rest of the passage contains.
+Judge the topic from exactly what is there. Never guess at what the rest of the passage contains.
 Never invent facts, names, or numbers the text does not state.`;
 
 /**
@@ -50,7 +52,7 @@ const FIDELITY: Record<PassageGenerationOptions["fidelity"], string> = {
 /** About one paragraph per 120 words, at least 2. */
 const paragraphs = (words: number) => Math.max(2, Math.round(words / 120));
 
-function buildPassageInstructions(options: PassageGenerationOptions) {
+export function buildPassageInstructions(options: PassageGenerationOptions) {
   return `You are an English reading passage generator for language learners.
 
 INPUT: A text passage (may be in English, Vietnamese, or another language).
@@ -73,32 +75,90 @@ Rules:
 Return only the passage. No preamble, no commentary, no markdown, no title.`;
 }
 
-async function generateMetadata(sample: string): Promise<PassageMetadata> {
-  const { object } = await generateObject({
-    model: METADATA_MODEL,
-    schema: passageMetadataSchema,
-    abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
-    instructions: METADATA_INSTRUCTIONS,
-    prompt: sample,
-    temperature: 0.2,
-  });
+/**
+ * What evals may change about each AI step; the app never passes these. Unset
+ * fields keep the app's values. `wrapModel` lets an eval trace every call.
+ */
+export type PassageGenerationOverrides = AiOverrides & {
+  metadataModel?: string;
+  metadataTemperature?: number;
+};
+
+/** The values each step runs with when nothing is overridden. */
+export const PASSAGE_DEFAULTS = {
+  model: MODEL,
+  temperature: 0.3,
+  metadataModel: METADATA_MODEL,
+  metadataTemperature: 0.2,
+} as const;
+
+async function generateMetadata(
+  sample: string,
+  jobId: string | undefined,
+  overrides: PassageGenerationOverrides = {},
+): Promise<PassageMetadata> {
+  const model = overrides.metadataModel || METADATA_MODEL;
+  const { object } = await trackAiCall({ jobId, feature: "passage.metadata", model }, () =>
+    generateObject({
+      model: resolveModel(model, "passage.metadata", overrides),
+      schema: passageMetadataSchema,
+      abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      instructions: METADATA_INSTRUCTIONS,
+      prompt: sample,
+      temperature: overrides.metadataTemperature ?? PASSAGE_DEFAULTS.metadataTemperature,
+    }),
+  );
 
   return object;
 }
 
-async function generatePassage(text: string, options: PassageGenerationOptions): Promise<string> {
-  const { text: content } = await generateText({
-    model: MODEL,
-    abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
-    instructions: buildPassageInstructions(options),
-    prompt: text,
-    temperature: 0.3,
-  });
+async function generatePassage(
+  text: string,
+  options: PassageGenerationOptions,
+  jobId: string | undefined,
+  overrides: PassageGenerationOverrides = {},
+): Promise<string> {
+  const model = overrides.model || MODEL;
+  const { text: content } = await trackAiCall({ jobId, feature: "passage.content", model }, () =>
+    generateText({
+      model: resolveModel(model, "passage.content", overrides),
+      abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      instructions: resolveInstructions(buildPassageInstructions(options), overrides),
+      prompt: text,
+      temperature: overrides.temperature ?? PASSAGE_DEFAULTS.temperature,
+    }),
+  );
 
   const trimmed = content.trim();
   if (!trimmed) throw new Error("generation returned empty passage");
 
   return trimmed;
+}
+
+export type GeneratedPassage = {
+  content: string;
+  /** Null when only the title failed; the passage itself is still usable. */
+  metadata: PassageMetadata | null;
+};
+
+/**
+ * Writes the reading passage and its title, without touching the database, so
+ * evals can call it directly. Calls are recorded against the job when one is given.
+ */
+export async function generatePassageContent(args: {
+  normalizedText: string;
+  options?: PassageGenerationOptions;
+  jobId?: string;
+  overrides?: PassageGenerationOverrides;
+}): Promise<GeneratedPassage> {
+  const options = passageGenerationOptionsSchema.parse(args.options ?? {});
+  const [metadata, content] = await Promise.allSettled([
+    generateMetadata(takeWords(args.normalizedText, METADATA_SAMPLE_WORDS), args.jobId, args.overrides),
+    generatePassage(args.normalizedText, options, args.jobId, args.overrides),
+  ]);
+
+  if (content.status === "rejected") throw content.reason;
+  return { content: content.value, metadata: metadata.status === "fulfilled" ? metadata.value : null };
 }
 
 export async function runPassageProcessing(args: {
@@ -107,25 +167,22 @@ export async function runPassageProcessing(args: {
   normalizedText: string;
   userTitle: string;
   options?: PassageGenerationOptions;
+  jobId?: string;
 }): Promise<void> {
   const options = passageGenerationOptionsSchema.parse(args.options ?? {});
-  // Run metadata and passage generation in parallel
-  const [metadata, content] = await Promise.allSettled([
-    generateMetadata(takeWords(args.normalizedText, METADATA_SAMPLE_WORDS)),
-    generatePassage(args.normalizedText, options),
-  ]);
-
-  if (content.status === "rejected") throw content.reason;
-
-  const meta = metadata.status === "fulfilled" ? metadata.value : null;
+  const { content, metadata: meta } = await generatePassageContent({
+    normalizedText: args.normalizedText,
+    options,
+    jobId: args.jobId,
+  });
 
   const passage = await completePassageProcessing({
     userId: args.userId,
     passageId: args.passageId,
-    content: content.value,
-    title: meta?.title || args.userTitle || titleFromContent(content.value),
-    // A chosen level is what the passage was written at; otherwise trust the label.
-    cefrLevel: options.targetLevel !== "AUTO" ? options.targetLevel : (meta?.cefrLevel ?? null),
+    content,
+    title: meta?.title || args.userTitle || titleFromContent(content),
+    // The level the learner asked for. A model's guess is too unreliable to show as one.
+    cefrLevel: options.targetLevel !== "AUTO" ? options.targetLevel : null,
   });
   // Deleted while processing: fail the step so the workflow does not report success.
   if (!passage) {

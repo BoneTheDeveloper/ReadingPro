@@ -114,8 +114,12 @@ export function ContentPanel({
           progress sits on the bottom edge, away from the navbar above. */}
       <div className="relative h-[54px] shrink-0 flex items-center gap-3 px-6 border-b border-border">
         <div className="flex items-center gap-3">
-          <CefrBadge level={passage.cefrLevel} />
-          <span className="w-px h-3.5 bg-border" />
+          {passage.cefrLevel && (
+            <>
+              <CefrBadge level={passage.cefrLevel} />
+              <span className="w-px h-3.5 bg-border" />
+            </>
+          )}
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <FileText className="w-3.5 h-3.5" />
             {passage.wordCount} từ

@@ -1,0 +1,32 @@
+// One hand-written passage eval case per JSON file in evals/passage/cases/.
+//
+// Conventions for case authors:
+// - Source texts are original and synthetic. People, companies and places are
+//   fictional, so any detail in the output that is not in the source was made up.
+// - `expect.mustKeep` and `expect.mustNotContain` match case- and
+//   accent-insensitively. A mustKeep item may list accepted spellings
+//   separated by "|", such as "27%|27 percent".
+// - `expect.length` overrides the default length window: targetWords +/-15%,
+//   with the floor lowered for a source shorter than the target, because the
+//   prompt forbids padding.
+// - The file name must equal the case `id`.
+import { z } from "zod";
+import { passageGenerationOptionsSchema } from "@/shared/passage/schema";
+import { caseId } from "./cases";
+
+export const passageCaseSchema = z.object({
+  id: caseId,
+  note: z.string().min(1),
+  // A YOUTUBE case carries its transcript as text: evals never fetch from YouTube.
+  sourceType: z.enum(["TEXT", "PDF", "YOUTUBE"]),
+  text: z.string().min(1),
+  options: passageGenerationOptionsSchema,
+  expect: z.object({
+    mustKeep: z.array(z.string().min(1)),
+    mustNotContain: z.array(z.string().min(1)),
+    length: z.object({ min: z.number().int().positive(), max: z.number().int().positive() }).optional(),
+    judge: z.string().min(1),
+  }),
+});
+
+export type PassageCase = z.infer<typeof passageCaseSchema>;

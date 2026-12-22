@@ -1,0 +1,14 @@
+{
+  "id": "light-verb",
+  "word": "light",
+  "context": "Please light the candles before dinner.",
+  "expect": {
+    "translations": [
+      "thắp",
+      "đốt",
+      "châm"
+    ],
+    "lemma": "light",
+    "partOfSpeech": "VERB"
+  }
+}

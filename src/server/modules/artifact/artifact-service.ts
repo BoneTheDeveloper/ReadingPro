@@ -1,6 +1,7 @@
 import { consumeQuota } from "@/server/modules/subscription";
 import { start } from "workflow/api";
 import { AppError } from "@/server/lib/errors";
+import { failStaleAiJobs, launchAiJob } from "@/server/modules/ai-job";
 import { StudioArtifactType } from "@/shared/enums";
 import { requireReadyPassage } from "@/server/modules/passage";
 import { flashcardProgressSchema, questionProgressSchema } from "@/shared/studio/artifact";
@@ -9,12 +10,18 @@ import {
   createArtifact,
   deleteArtifact as deleteArtifactRow,
   findArtifactForUser,
+  failPendingArtifacts,
+  listArtifactsForUser as listArtifactRows,
   updateArtifactProgress,
   type ArtifactDetailRow,
 } from "./artifact-repository";
 import { artifactGenerationWorkflow } from "./workflow/index";
 
-export { listArtifactsForUser } from "./artifact-repository";
+/** Artifacts whose generation died without reaching its failure step are failed first. */
+export async function listArtifactsForUser(userId: string, passageId: string) {
+  await failPendingArtifacts(userId, await failStaleAiJobs(userId, "ARTIFACT"));
+  return listArtifactRows(userId, passageId);
+}
 
 async function getArtifact(id: string, userId: string): Promise<ArtifactDetailRow> {
   const artifact = await findArtifactForUser(id, userId);
@@ -40,7 +47,11 @@ export async function requestArtifactForUser(
 
   const artifact = await createArtifact({ passageId, userId, type, status: "PENDING" });
 
-  await start(artifactGenerationWorkflow, [{ artifactId: artifact.id, userId, passageId, type, options }]);
+  await launchAiJob(
+    { kind: "ARTIFACT", entityId: artifact.id, userId, quotaFeature: "artifact_generate" },
+    (jobId) => start(artifactGenerationWorkflow, [{ artifactId: artifact.id, userId, passageId, type, options, jobId }]),
+    () => failPendingArtifacts(userId, [artifact.id]),
+  );
 
   return artifact;
 }

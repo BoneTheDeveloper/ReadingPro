@@ -1,4 +1,5 @@
-import type { StudyChatLanguage } from "@/shared/studio/chat";
+import type { ModelMessage } from "ai";
+import { MAX_TEXT_CHARS, type StudyChatLanguage } from "@/shared/studio/chat";
 
 const STUDY_CHAT_SYSTEM_PROMPT_EN = [
   "You are an encouraging English reading comprehension tutor.",
@@ -41,4 +42,31 @@ const STUDY_CHAT_SYSTEM_PROMPT_VI = [
 
 export function getStudyChatSystemPrompt(language: StudyChatLanguage): string {
   return language === "vi" ? STUDY_CHAT_SYSTEM_PROMPT_VI : STUDY_CHAT_SYSTEM_PROMPT_EN;
+}
+
+const STUDY_CHAT_MODEL = "openai/gpt-6-luna";
+
+/** The whole tutor request, shared by the chat route and its eval. */
+export function buildStudyChatRequest(args: {
+  passage: { id: string; title: string; content: string };
+  language: StudyChatLanguage;
+  messages: ModelMessage[];
+}) {
+  const passageContext = `
+Passage title: ${args.passage.title}
+Passage ID: ${args.passage.id}
+
+Passage content:
+${args.passage.content.slice(0, MAX_TEXT_CHARS)}
+  `.trim();
+
+  return {
+    model: STUDY_CHAT_MODEL,
+    system: getStudyChatSystemPrompt(args.language),
+    messages: [
+      { role: "user" as const, content: `Selected passage context:\n${passageContext}` },
+      ...args.messages,
+    ],
+    temperature: 0.4,
+  };
 }

@@ -1,0 +1,12 @@
+{
+  "id": "bank-river",
+  "word": "bank",
+  "context": "We sat on the bank of the river and watched the boats.",
+  "expect": {
+    "translations": [
+      "bờ"
+    ],
+    "lemma": "bank",
+    "partOfSpeech": "NOUN"
+  }
+}

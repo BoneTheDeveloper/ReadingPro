@@ -45,6 +45,38 @@ Each server module follows the same layers: `*-routes.ts` handles HTTP,
 `*-service.ts` holds the business rules, and `*-repository.ts` is the only place
 with SQL. Client and server code only share `src/shared/`.
 
+A module's `index.ts` exports only what other modules call; it never exports
+routes. `src/server/app.ts` imports each `*-routes.ts` file directly, and lint
+enforces both rules. This keeps auth and HTTP code out of the workflow step
+bundle, which crashes on Vercel when they get in.
+
+AI work that runs in a workflow (passage processing, artifact generation,
+review quizzes) is tracked by the `ai-job` module. Each run is an `AiJob` row
+with its status, error code and attempt number. A failed run gives the quota
+unit back once, unless the user caused the error. Each model call is an
+`AiCall` row with latency, tokens and outcome, and no user content. A job still
+open after 30 minutes is marked failed the next time the user lists their items.
+
+`/admin/ai` shows these rows across all users for the last 24 hours, 7 days or
+30 days. It lists calls, errors, timeouts, latency and tokens per feature and
+model, job outcomes, and recent failures with their error codes. Only admins
+can open it. The app has no way to make an admin: an "AdminUser" row is added
+only by `scripts/admin.ts`, which needs database access.
+
+```bash
+pnpm admin list
+pnpm admin grant <email or username>          # an existing account with a verified email
+pnpm admin create <email> <username> [name]   # a new account; prints its password once
+pnpm admin revoke <email or username>
+```
+
+For production, point it at the production database. A write to any database
+that is not local also needs `--yes`:
+
+```bash
+node --env-file=.env.prod scripts/admin.ts grant someone@example.com --yes
+```
+
 ## Getting started
 
 **1. Install and configure**
@@ -153,7 +185,65 @@ the production database.
 pnpm test         # integration tests (needs the local database running)
 pnpm typecheck
 pnpm lint
+pnpm check:workflow-bundle   # Vercel build, then loads the workflow step and flow bundles
 ```
+
+**AI evals** run the app's real prompts against hand-written cases, one JSON
+file per case, using [Evalite](https://v1.evalite.dev/). Code checks and an LLM
+judge score each output, one score per criterion with its reason. Evals call
+real models through AI Gateway, so they need `AI_GATEWAY_API_KEY` and cost
+money. They need no database and are not part of `pnpm test`.
+
+The cases are written out for review in [`docs/eval/`](docs/eval/), one page per
+feature. The JSON files are what runs, so a case changed there must be changed
+in its JSON file too.
+
+| Suite | Cases | Judged by |
+|---|---|---|
+| `evals/passage` | 11 | CEFR simplicity, fluency, faithfulness, tone, task requirements |
+| `evals/artifact` | 5 question sets, 5 flashcard decks | answer correctness, single correct answer; card meaning correctness |
+| `evals/quiz` | 5 word lists | answer correctness, single correct answer |
+| `evals/translate` | 15 words | code only: meaning, lemma and part-of-speech accuracy |
+| `evals/chat` | 5 questions | faithfulness, answer relevancy, language match |
+
+```bash
+pnpm eval                                        # every suite
+pnpm eval:ui                                     # every suite, then browse on http://localhost:3006
+pnpm exec evalite run evals/chat                 # one suite
+EVAL_CASE=en-short-no-padding pnpm eval          # one case, or several separated by commas
+EVAL_TRIALS=3 pnpm eval                          # three samples of every case
+EVAL_JUDGE_MODEL=anthropic/claude-sonnet-5.5 pnpm eval # a stricter judge, about 14 times the price
+EVAL_NO_CACHE=1 pnpm eval                        # call the models again
+```
+
+A suite can hold several prompts. Each one runs on every case, shows up as its
+own variant in the UI, and the terminal prints a table of passes per prompt.
+A repeat (`EVAL_TRIALS`) is always a new sample.
+
+The routine after changing a prompt or model:
+
+1. Add it as a variant (`evals/passage/variants.ts`, or the `variants` list in
+   a suite's `*.eval.ts`). Each variant runs every case. Its `instructions` can
+   be a function that edits the prompt the app built for that case. Name it
+   after the one thing it changes (`drop channel talk`, `haiku-5.5`); `app` is
+   always what users get today.
+2. Run once while working, and with `EVAL_TRIALS=3` before choosing a setup.
+3. Compare scores, cost and time. Each case has time and cost columns, and the
+   terminal prints one summary line per variant.
+4. Open the failed cases and read the reasons before deciding. The judge can be
+   wrong.
+5. When the app produces a bad output, write a new case for it by hand, without
+   user data.
+
+Every model call is traced with its prompt, output, tokens and time. Runs are
+kept in `evals/.evalite.db` (not committed), and the UI's History tab compares a
+run with earlier ones. Evalite caches answers by request: a cached call costs
+nothing and shows its original cost marked `(cached)`, but it does not sample
+the model again.
+
+Evalite is archived and pinned at `1.0.0-beta.16`. Cases, checks and judges do
+not import it (only `evals/lib/suite.ts` and `evals/lib/usage.ts` do), so they
+can move to another runner.
 
 Tests use the local database and only refuse to run when `DATABASE_URL` is not
 on `localhost`. The word-lookup tests read the imported dictionary, so run
@@ -180,6 +270,11 @@ your own data is not touched.
 pnpm build        # builds the web app and the API into .output
 pnpm start        # runs the production build on port 3000
 ```
+
+Vercel deploys from GitHub (`BoneTheDeveloper/ReadingPro`): a push to `main`
+goes to production, and a push to any other branch gets a preview deployment.
+Migrate the production database before merging a change that needs a new
+migration.
 
 **Migrating the production database** is a manual step:
 

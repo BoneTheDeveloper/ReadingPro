@@ -1,0 +1,14 @@
+{
+  "id": "despite-preposition",
+  "word": "despite",
+  "context": "The ferry sailed despite the strong wind.",
+  "expect": {
+    "translations": [
+      "mặc dù",
+      "bất chấp",
+      "dù"
+    ],
+    "lemma": "despite",
+    "partOfSpeech": "PREPOSITION"
+  }
+}

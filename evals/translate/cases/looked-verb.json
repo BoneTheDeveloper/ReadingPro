@@ -1,0 +1,13 @@
+{
+  "id": "looked-verb",
+  "word": "looked",
+  "context": "He looked at the map for a long time.",
+  "expect": {
+    "translations": [
+      "nhìn",
+      "xem"
+    ],
+    "lemma": "look",
+    "partOfSpeech": "VERB"
+  }
+}

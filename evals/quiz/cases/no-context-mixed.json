@@ -1,0 +1,42 @@
+{
+  "id": "no-context-mixed",
+  "note": "No sentences, so types rotate.",
+  "words": [
+    {
+      "term": "harvest",
+      "translation": "vụ thu hoạch",
+      "partofSpeech": "NOUN",
+      "contextSentence": null
+    },
+    {
+      "term": "reduce",
+      "translation": "giảm bớt",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "reliable",
+      "translation": "đáng tin cậy",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": null
+    },
+    {
+      "term": "gradually",
+      "translation": "dần dần",
+      "partofSpeech": "ADVERB",
+      "contextSentence": null
+    },
+    {
+      "term": "volunteer",
+      "translation": "tình nguyện viên",
+      "partofSpeech": "NOUN",
+      "contextSentence": null
+    },
+    {
+      "term": "postpone",
+      "translation": "hoãn lại",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    }
+  ]
+}

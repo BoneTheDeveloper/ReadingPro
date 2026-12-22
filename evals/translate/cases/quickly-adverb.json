@@ -1,0 +1,12 @@
+{
+  "id": "quickly-adverb",
+  "word": "quickly",
+  "context": "The water rose quickly after the storm.",
+  "expect": {
+    "translations": [
+      "nhanh"
+    ],
+    "lemma": "quickly",
+    "partOfSpeech": "ADVERB"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "happier-adjective",
+  "word": "happier",
+  "context": "The children seem happier in their new school.",
+  "expect": {
+    "translations": [
+      "vui",
+      "hạnh phúc"
+    ],
+    "lemma": "happy",
+    "partOfSpeech": "ADJECTIVE"
+  }
+}

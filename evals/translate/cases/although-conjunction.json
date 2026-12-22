@@ -1,0 +1,14 @@
+{
+  "id": "although-conjunction",
+  "word": "although",
+  "context": "Although it was late, the lights were still on.",
+  "expect": {
+    "translations": [
+      "mặc dù",
+      "dù",
+      "tuy"
+    ],
+    "lemma": "although",
+    "partOfSpeech": "CONJUNCTION"
+  }
+}

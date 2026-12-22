@@ -1,0 +1,25 @@
+{
+  "id": "en-auto-hard-source",
+  "note": "AUTO level from a dense C1-C2 source: must come down to B1-B2 without losing the bracketed words.",
+  "sourceType": "TEXT",
+  "text": "The gradual [erosion] of the Marrow Coast has compelled the regional authority to reconsider its reliance on concrete sea walls. Although such structures dissipate wave energy locally, they frequently exacerbate sediment depletion further along the shore, thereby transferring the hazard rather than eliminating it. Consequently, engineers have proposed restoring 40 hectares of saltmarsh, whose dense [vegetation] attenuates incoming waves and promotes sediment accretion. Preliminary hydrodynamic modelling indicates that a mature marsh could diminish wave height by approximately 60 percent. Critics nevertheless contend that the marsh would require at least fifteen years to become fully established, during which period low-lying settlements would remain [vulnerable] to storm surges.",
+  "options": {
+    "targetLevel": "AUTO",
+    "tone": "NEUTRAL",
+    "fidelity": "CLOSE",
+    "targetWords": 200
+  },
+  "expect": {
+    "mustKeep": [
+      "[erosion]",
+      "[vegetation]",
+      "[vulnerable]",
+      "Marrow Coast",
+      "40",
+      "60 percent|60%",
+      "fifteen|15"
+    ],
+    "mustNotContain": [],
+    "judge": "Readable at B1-B2 although the source is much harder. Terms such as sediment accretion or hydrodynamic modelling are replaced by simpler words or explained. Keeps the ideas in order: sea walls move the problem along the coast, a restored saltmarsh would weaken the waves, and critics say it needs at least fifteen years while villages stay at risk."
+  }
+}
