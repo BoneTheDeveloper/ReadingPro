@@ -78,14 +78,8 @@ pnpm admin create <email> <username> [name]   # a new account; prints its passwo
 pnpm admin revoke <email or username>
 ```
 
-Locally, `pnpm db:seed-test-accounts` also creates a ready-made admin, `manual_admin`.
-
-For production, point it at the production database. A write to any database
-that is not local also needs `--yes`:
-
-```bash
-node --env-file=.env.prod scripts/admin.ts grant someone@example.com --yes
-```
+These use the local database; add `--remote` for production. Setup steps for
+both are in [`docs/account.md`](docs/account.md#admin-accounts).
 
 ## Getting started
 
@@ -279,7 +273,8 @@ and `pnpm test` deletes. To check the app by hand, run `pnpm db:seed-test-accoun
 it creates separate FREE, PRO and admin accounts (`@manual.invalid`, password
 `e2e-pass-123`) that no test command touches. Running it again keeps them as they
 are; `--reset` recreates them. Both commands refuse a database that is not on
-`localhost`. Code lives in `e2e/`, the accounts in `e2e/test-accounts.ts`. Each test creates its own throwaway users and deletes them, so
+`localhost`. Code lives in `e2e/`, the accounts in `e2e/test-accounts.ts`; their
+logins are listed in [`docs/account.md`](docs/account.md). Each test creates its own throwaway users and deletes them, so
 your own data is not touched.
 
 ## Build and deploy
