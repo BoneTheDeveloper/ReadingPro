@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
+import { PasswordInput } from "@/client/components/ui/password-input";
 
 const BookIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -49,19 +50,20 @@ type AuthFieldProps = React.ComponentProps<typeof Input> & {
   hint?: string;
 };
 
-export function AuthField({ id, label, error, hint, ...inputProps }: AuthFieldProps) {
+export function AuthField({ id, label, error, hint, type, ...inputProps }: AuthFieldProps) {
   const messageId = `${id}-message`;
   const message = error ?? hint;
+  const fieldProps = {
+    id,
+    name: id,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": message ? messageId : undefined,
+    ...inputProps,
+  };
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        name={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={message ? messageId : undefined}
-        {...inputProps}
-      />
+      {type === "password" ? <PasswordInput {...fieldProps} /> : <Input type={type} {...fieldProps} />}
       {message && (
         <p id={messageId} className={error ? "text-xs text-coral" : "text-xs text-muted-foreground"}>
           {message}

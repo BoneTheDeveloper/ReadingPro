@@ -1,6 +1,6 @@
 import { Button } from "@/client/components/ui/button";
-import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
+import { PasswordInput } from "@/client/components/ui/password-input";
 import { DeleteAccountButton, ProfileForm } from "@/client/features/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/client/components/ui/card";
 
@@ -26,15 +26,15 @@ export default function AccountGeneralRoute() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="current-password">Mật khẩu hiện tại</Label>
-            <Input id="current-password" type="password" />
+            <PasswordInput id="current-password" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="new-password">Mật khẩu mới</Label>
-            <Input id="new-password" type="password" />
+            <PasswordInput id="new-password" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirm-password">Xác nhận mật khẩu mới</Label>
-            <Input id="confirm-password" type="password" />
+            <PasswordInput id="confirm-password" />
           </div>
           <Button>Cập nhật mật khẩu</Button>
         </CardContent>
