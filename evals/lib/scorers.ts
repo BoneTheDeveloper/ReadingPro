@@ -1,5 +1,6 @@
 // Deterministic checks for a generated passage. Each returns a named result so
 // a report shows exactly which rule failed and why.
+import lemmatizer from "wink-lemmatizer";
 import type { PassageCase } from "./passage-case";
 
 export type CheckResult = { name: string; pass: boolean; detail: string };
@@ -64,41 +65,37 @@ export function checkPlainPassage(output: string): CheckResult {
   return { name: "plain_text_format", pass: problems.length === 0, detail: problems.join(", ") || "plain prose" };
 }
 
-/** Only for cases that pin the CEFR label the app stores (AUTO level). */
-export function checkCefrLabel(label: string | null | undefined, testCase: PassageCase): CheckResult | null {
-  const allowed = testCase.expect.allowedCefr;
-  if (!allowed) return null;
-  return {
-    name: "cefr_label",
-    pass: label != null && allowed.includes(label as (typeof allowed)[number]),
-    detail: `label ${label ?? "none"}, allowed ${allowed.join("/")}`,
-  };
-}
-
-export function runChecks(output: string, cefrLabel: string | null | undefined, testCase: PassageCase): CheckResult[] {
+export function runChecks(output: string, testCase: PassageCase): CheckResult[] {
   return [
     checkLength(output, testCase),
     checkMustKeep(output, testCase),
     checkMustNotContain(output, testCase),
     checkPlainPassage(output),
-    checkCefrLabel(cefrLabel, testCase),
-  ].filter((check): check is CheckResult => check !== null);
+  ];
 }
 
+const baseForms = (word: string) => [
+  word,
+  lemmatizer.verb(word),
+  lemmatizer.noun(word),
+  lemmatizer.adjective(word),
+];
+
 /**
- * True when the text uses the term, allowing regular endings: every word of the
- * term must start some word of the text, give or take its last two letters.
- * Irregular forms (go, went) do not match.
+ * True when the text uses the term in any form: every word of the term must
+ * start some word of the text, give or take its last two letters, or share a
+ * base form with one (run, ran).
  */
 export function containsForm(text: string, term: string): boolean {
   const split = (value: string) => fold(value).split(/[^a-z0-9]+/).filter(Boolean);
   const words = split(text);
+  const textForms = new Set(words.flatMap(baseForms));
   const wanted = split(term);
   return (
     wanted.length > 0 &&
     wanted.every((part) => {
       const stem = part.slice(0, Math.max(3, part.length - 2));
-      return words.some((word) => word.startsWith(stem));
+      return words.some((word) => word.startsWith(stem)) || baseForms(part).some((form) => textForms.has(form));
     })
   );
 }

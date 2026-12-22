@@ -1,6 +1,7 @@
 // Records the time, tokens and AI Gateway cost of every model call an eval
 // makes, per step, so a case shows what its task and its judge cost.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
 import { gateway, wrapLanguageModel, type LanguageModel } from "ai";
 import { wrapAISDKModel } from "evalite/ai-sdk";
 
@@ -17,6 +18,12 @@ export type StepUsage = {
 };
 
 const calls = new AsyncLocalStorage<StepUsage[]>();
+/** Which repeat of a case is running; 0 for the first. */
+const repeat = new AsyncLocalStorage<number>();
+
+/** Gives a repeat its own cache entries, so it is a new sample and not a copy of the first. */
+export const asRepeat = <T>(index: number, fn: () => Promise<T>): Promise<T> => repeat.run(index, fn);
+
 /** Set by the layer under the cache, so the layer above knows the gateway ran. */
 const gatewayCall = new AsyncLocalStorage<{ reached: boolean }>();
 
@@ -34,6 +41,8 @@ const tokens = (count: unknown) =>
  * A gateway model that Evalite traces and caches. Usage is recorded above the
  * cache, which keeps the gateway's original cost, so a cached answer still
  * shows what that call costs.
+ * EVAL_NO_CACHE=1 makes every request unique, so each one reaches the model;
+ * Evalite's own --noCache flag has no effect on these calls.
  */
 export function meteredModel(modelId: string, step: string): LanguageModel {
   const marked = wrapLanguageModel({
@@ -51,6 +60,10 @@ export function meteredModel(modelId: string, step: string): LanguageModel {
     model: wrapAISDKModel(marked) as typeof marked,
     middleware: {
       specificationVersion: "v3",
+      transformParams: async ({ params }) => {
+        const sample = process.env.EVAL_NO_CACHE ? randomUUID() : repeat.getStore();
+        return sample ? { ...params, providerOptions: { ...params.providerOptions, evals: { sample } } } : params;
+      },
       wrapGenerate: async ({ doGenerate }) => {
         const call = { reached: false };
         const startedAt = performance.now();

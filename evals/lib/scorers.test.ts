@@ -27,4 +27,10 @@ describe("containsForm", () => {
     expect(containsForm("They looked after him.", "look after")).toBe(true);
     expect(containsForm("The library opens.", "harvest")).toBe(false);
   });
+
+  it("accepts irregular forms", () => {
+    expect(containsForm("Shops ran short of fresh food.", "run short of")).toBe(true);
+    expect(containsForm("She went home.", "go")).toBe(true);
+    expect(containsForm("She went home.", "give")).toBe(false);
+  });
 });

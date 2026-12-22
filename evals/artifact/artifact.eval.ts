@@ -1,23 +1,21 @@
 // Studio artifact evals: the app's question and flashcard prompts on the cases
 // in ./cases. A judge solves each question without seeing the key, and code
 // compares the two.
-//
-//   pnpm exec evalite run evals/artifact
 import { z } from "zod";
-import { ARTIFACT_MODEL, generateFlashcards, generateQuestions } from "@/server/modules/artifact/artifact-generator";
+import { generateFlashcards, generateQuestions } from "@/server/modules/artifact/artifact-generator";
 import type { AiOverrides } from "@/server/lib/ai-overrides";
 import { CEFRLevel } from "@/shared/enums";
 import { flashcardGenerationOptionsSchema, questionGenerationOptionsSchema } from "@/shared/studio/generation-options";
 import { caseId, loadCases } from "../lib/cases";
 import { compareWithKey, judgeFlashcards, solveQuestions } from "../lib/judge";
 import { check, containsForm, fold } from "../lib/scorers";
-import { defaultVariant, defineSuite, type Variant } from "../lib/suite";
+import { appVariant, defineSuite, type Variant } from "../lib/suite";
 
 const base = { id: caseId, note: z.string(), passage: z.string().min(1), cefrLevel: z.enum(CEFRLevel) };
 const squash = (text: string) => fold(text).replace(/[^a-z0-9]+/g, " ").trim();
 
 // Add variants here to compare models, prompts or temperatures.
-const variants: Variant<AiOverrides>[] = [defaultVariant(ARTIFACT_MODEL)];
+const variants: Variant<AiOverrides>[] = [appVariant];
 
 defineSuite({
   name: "questions",

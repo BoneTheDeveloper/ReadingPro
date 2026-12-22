@@ -1,16 +1,14 @@
 // Vocabulary quiz evals: the app's quiz prompt on the word lists in ./cases.
 // A judge solves each question without seeing the key.
-//
-//   pnpm exec evalite run evals/quiz
 import { z } from "zod";
 import type { AiOverrides } from "@/server/lib/ai-overrides";
-import { generateQuizQuestions, QUIZ_MODEL } from "@/server/modules/vocabulary/quiz/quiz-generator";
+import { generateQuizQuestions } from "@/server/modules/vocabulary/quiz/quiz-generator";
 import { assignTypes } from "@/server/modules/vocabulary/quiz/quiz-prompts";
 import { PartOfSpeech } from "@/shared/enums";
 import { caseId, loadCases } from "../lib/cases";
 import { compareWithKey, solveQuestions } from "../lib/judge";
 import { check, containsForm } from "../lib/scorers";
-import { defaultVariant, defineSuite, type Variant } from "../lib/suite";
+import { appVariant, defineSuite, type Variant } from "../lib/suite";
 
 const schema = z.object({
   id: caseId,
@@ -26,10 +24,10 @@ const schema = z.object({
 });
 
 // Add variants here to compare models, prompts or temperatures.
-const variants: Variant<AiOverrides>[] = [defaultVariant(QUIZ_MODEL)];
+const variants: Variant<AiOverrides>[] = [appVariant];
 
 defineSuite({
-  name: "vocabulary quiz",
+  name: "quiz",
   cases: loadCases(new URL("./cases/", import.meta.url), schema),
   variants,
   run: async (testCase, overrides) => {

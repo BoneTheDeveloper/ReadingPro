@@ -1,15 +1,13 @@
 // Word lookup evals: the app's translate call on the words in ./cases, checked
 // against accepted answers. No judge.
-//
-//   pnpm exec evalite run evals/translate
 import { z } from "zod";
 import type { AiOverrides } from "@/server/lib/ai-overrides";
-import { TRANSLATE_MODEL, translateWord } from "@/server/modules/translate/translate-service";
+import { translateWord } from "@/server/modules/translate/translate-service";
 import { PartOfSpeech } from "@/shared/enums";
 import { TranslateInputSchema } from "@/shared/reading/schema";
 import { caseId, loadCases } from "../lib/cases";
 import { check } from "../lib/scorers";
-import { defaultVariant, defineSuite, type Variant } from "../lib/suite";
+import { appVariant, defineSuite, type Variant } from "../lib/suite";
 
 const schema = z.object({
   id: caseId,
@@ -24,13 +22,13 @@ const schema = z.object({
 });
 
 // Add variants here to compare models, prompts or temperatures.
-const variants: Variant<AiOverrides>[] = [defaultVariant(TRANSLATE_MODEL)];
+const variants: Variant<AiOverrides>[] = [appVariant];
 
 // Vietnamese accents carry meaning, so they are kept.
 const normal = (text: string) => text.normalize("NFC").toLowerCase().trim();
 
 defineSuite({
-  name: "word translation",
+  name: "translate",
   cases: loadCases(new URL("./cases/", import.meta.url), schema),
   variants,
   run: (testCase, overrides) =>

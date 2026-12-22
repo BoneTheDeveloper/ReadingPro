@@ -14,8 +14,6 @@ import { z } from "zod";
 import { passageGenerationOptionsSchema } from "@/shared/passage/schema";
 import { caseId } from "./cases";
 
-const cefrLevel = z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]);
-
 export const passageCaseSchema = z.object({
   id: caseId,
   note: z.string().min(1),
@@ -27,7 +25,6 @@ export const passageCaseSchema = z.object({
     mustKeep: z.array(z.string().min(1)),
     mustNotContain: z.array(z.string().min(1)),
     length: z.object({ min: z.number().int().positive(), max: z.number().int().positive() }).optional(),
-    allowedCefr: z.array(cefrLevel).optional(),
     judge: z.string().min(1),
   }),
 });

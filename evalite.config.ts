@@ -13,7 +13,7 @@ export default defineConfig({
   setupFiles: ["./evals/lib/setup.ts"],
   // One generation plus one judge call; the passage model alone may take up to 170 s.
   testTimeout: 400_000,
-  maxConcurrency: 4,
+  maxConcurrency: 10,
   // EVAL_TRIALS=3 samples every case three times, to compare two setups.
   trialCount: Number(process.env.EVAL_TRIALS) || 1,
 });

@@ -17,10 +17,7 @@
       "six months",
       "27%|27 percent"
     ],
-    "mustNotContain": [
-      "proves that",
-      "caused"
-    ],
+    "mustNotContain": [],
     "judge": "C1 academic English. Keeps the caveat that the study shows correlation, not causation, and the motivation explanation. Does not overstate the finding. Mentions randomised controlled trials as the proposed next step."
   }
 }

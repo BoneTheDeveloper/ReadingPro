@@ -8,6 +8,6 @@
   "language": "vi",
   "question": "Ý chính của bài này là gì?",
   "expect": {
-    "judge": "Summarises the garden's beehives, the larger harvest and how the honey is used."
+    "judge": "Summarises the garden's beehives, the larger harvest and what the honey is for. Saying that it helps buy seeds or helps children learn is enough; the market and the jars need not be mentioned. A vague or wrong purpose, such as helping the community, fails."
   }
 }

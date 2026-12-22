@@ -6,11 +6,13 @@ import { z } from "zod";
 import type { PassageCase } from "./passage-case";
 
 /**
- * A stronger model than the ones under test: gpt-4o-mini misread Vietnamese
- * sources and reported numbers that were there as invented. Override with
- * EVAL_JUDGE_MODEL.
+ * The judge makes up most of what an eval costs, so the default is a cheap one.
+ * On 99 passages it cost about 14 times less than claude-sonnet-5.5 and agreed
+ * with it on 78-99% of verdicts per criterion, but it is more lenient about
+ * added claims. Before adopting a prompt, grade the cases that decide it with
+ * EVAL_JUDGE_MODEL=anthropic/claude-sonnet-5.5.
  */
-export const JUDGE_MODEL = process.env.EVAL_JUDGE_MODEL || "anthropic/claude-sonnet-5.5";
+export const JUDGE_MODEL = process.env.EVAL_JUDGE_MODEL || "anthropic/claude-haiku-5.5";
 
 export type Verdict = { pass: boolean; reason: string };
 
@@ -33,6 +35,8 @@ export type JudgeResult = z.infer<typeof judgeResultSchema>;
 const INSTRUCTIONS = `You grade English reading passages that an app wrote for language learners.
 You receive the source text, the options the learner chose, a case-specific expectation, and the generated passage.
 Be strict and literal. Fail a criterion when in doubt. When the requested level is AUTO, judge the level against CEFR B1-B2.
+Never judge length: code checks it, and a passage may be much shorter than the target when its source is short.
+For the level, ignore names, numbers, words in [brackets] and any hard term the passage explains in simple words. Hard terms left unexplained count against it.
 A passage translated from another language is faithful when it keeps the meaning; translation itself is not a change of facts.
 For faithfulness, explaining a word or an idea for the learner is allowed. Any new claim about people, events or numbers fails.`;
 
@@ -59,7 +63,7 @@ export async function judgePassage(
   model: LanguageModel = JUDGE_MODEL,
 ): Promise<JudgeResult> {
   return ask(model, judgeResultSchema, INSTRUCTIONS, [
-      `REQUESTED OPTIONS: level ${testCase.options.targetLevel}, tone ${testCase.options.tone}, fidelity ${testCase.options.fidelity}, about ${testCase.options.targetWords} words.`,
+      `REQUESTED OPTIONS: level ${testCase.options.targetLevel}, tone ${testCase.options.tone}, fidelity ${testCase.options.fidelity}.`,
       `CASE EXPECTATION: ${testCase.expect.judge}`,
       `SOURCE (${testCase.sourceType}):\n${testCase.text}`,
       `GENERATED PASSAGE:\n${passage}`,

@@ -5,8 +5,7 @@
   "expect": {
     "translations": [
       "trẻ",
-      "đứa trẻ",
-      "con"
+      "đứa trẻ"
     ],
     "lemma": "child",
     "partOfSpeech": "NOUN"

@@ -194,9 +194,13 @@ judge score each output, one score per criterion with its reason. Evals call
 real models through AI Gateway, so they need `AI_GATEWAY_API_KEY` and cost
 money. They need no database and are not part of `pnpm test`.
 
+The cases are written out for review in [`docs/eval/`](docs/eval/), one page per
+feature. The JSON files are what runs, so a case changed there must be changed
+in its JSON file too.
+
 | Suite | Cases | Judged by |
 |---|---|---|
-| `evals/passage` | 10 | CEFR simplicity, fluency, faithfulness, tone, task requirements |
+| `evals/passage` | 11 | CEFR simplicity, fluency, faithfulness, tone, task requirements |
 | `evals/artifact` | 5 question sets, 5 flashcard decks | answer correctness, single correct answer; card meaning correctness |
 | `evals/quiz` | 5 word lists | answer correctness, single correct answer |
 | `evals/translate` | 15 words | code only: meaning, lemma and part-of-speech accuracy |
@@ -206,16 +210,23 @@ money. They need no database and are not part of `pnpm test`.
 pnpm eval                                        # every suite
 pnpm eval:ui                                     # every suite, then browse on http://localhost:3006
 pnpm exec evalite run evals/chat                 # one suite
-EVAL_CASE=en-short-no-padding pnpm eval          # one case
+EVAL_CASE=en-short-no-padding pnpm eval          # one case, or several separated by commas
 EVAL_TRIALS=3 pnpm eval                          # three samples of every case
-EVAL_JUDGE_MODEL=google/gemini-2.5-pro pnpm eval # another judge model
-pnpm eval -- --noCache                           # call the models again
+EVAL_JUDGE_MODEL=anthropic/claude-sonnet-5.5 pnpm eval # a stricter judge, about 14 times the price
+EVAL_NO_CACHE=1 pnpm eval                        # call the models again
 ```
+
+A suite can hold several prompts. Each one runs on every case, shows up as its
+own variant in the UI, and the terminal prints a table of passes per prompt.
+A repeat (`EVAL_TRIALS`) is always a new sample.
 
 The routine after changing a prompt or model:
 
-1. Add it as a variant (`evals/passage/variants.ts`, or the `variants` list at
-   the top of a suite file). Each variant runs every case.
+1. Add it as a variant (`evals/passage/variants.ts`, or the `variants` list in
+   a suite's `*.eval.ts`). Each variant runs every case. Its `instructions` can
+   be a function that edits the prompt the app built for that case. Name it
+   after the one thing it changes (`drop channel talk`, `haiku-5.5`); `app` is
+   always what users get today.
 2. Run once while working, and with `EVAL_TRIALS=3` before choosing a setup.
 3. Compare scores, cost and time. Each case has time and cost columns, and the
    terminal prints one summary line per variant.
