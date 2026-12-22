@@ -6,24 +6,36 @@
 //   pnpm admin create <email> <username> [name]     new account, password printed once
 //   pnpm admin revoke <email or username>
 //
-// It writes to the database in DATABASE_URL (or the local POSTGRES_* one). For
-// any database not on this machine, a write also needs --yes, for example:
+// These use the local database. Add --remote for production, whose URL is
+// DATABASE_URL in .env.prod; save or change it with:
 //
-//   node --env-file=.env.prod scripts/admin.ts grant someone@example.com --yes
+//   pnpm admin set-url
+//
+// Without --remote, a DATABASE_URL set some other way still wins over the local
+// database; a write to one that is not on this machine then needs --yes.
 //
 // Relative `.ts` imports only: this runs under plain Node.
 import { randomBytes, randomUUID } from "node:crypto";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
 import { resolveDatabaseUrl } from "../src/server/lib/database-url.ts";
 import { emailError, normalizeUsername, usernameError } from "../src/shared/auth/credential-rules.ts";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
+const REMOTE_ENV_FILE = fileURLToPath(new URL("../.env.prod", import.meta.url));
 const USAGE = `Usage:
-  admin list
-  admin grant <email or username> [--yes]
-  admin create <email> <username> [name] [--yes]
-  admin revoke <email or username> [--yes]`;
+  pnpm admin list
+  pnpm admin grant <email or username>
+  pnpm admin create <email> <username> [name]
+  pnpm admin revoke <email or username>
+  pnpm admin set-url    save the production database URL
+
+Add --remote to use the production database instead of the local one.`;
 
 type Found = { id: string; email: string; username: string | null; emailVerified: boolean; isAdmin: boolean };
 
@@ -106,16 +118,69 @@ async function create(client: pg.Client, email: string, rawUsername: string, nam
   console.log(`Password (shown once, change it after signing in): ${password}`);
 }
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-  const confirmed = args.includes("--yes");
-  const [command, ...rest] = args.filter((arg) => arg !== "--yes");
+function remoteDatabaseUrl(): string {
+  const url = existsSync(REMOTE_ENV_FILE) && parseEnv(readFileSync(REMOTE_ENV_FILE, "utf8")).DATABASE_URL;
+  if (!url) throw new UsageError("No production database URL saved yet. Run `pnpm admin set-url` first.");
+  return url;
+}
 
-  const url = resolveDatabaseUrl();
+/** Reads one line without showing it, since the URL holds a password. */
+async function askHidden(question: string): Promise<string> {
+  process.stdout.write(question);
+  const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
+  const input = createInterface({ input: process.stdin, output: silent, terminal: process.stdin.isTTY });
+  try {
+    return await new Promise<string>((resolve) => {
+      input.once("line", resolve);
+      input.once("close", () => resolve(""));
+    });
+  } finally {
+    input.close();
+    process.stdout.write("\n");
+  }
+}
+
+/** Saves the production URL in .env.prod, after checking that it connects. */
+async function setUrl(): Promise<void> {
+  const url = (await askHidden("Paste the production database URL (it stays hidden), then press Enter: ")).trim();
+  if (!url) throw new UsageError("Nothing entered; the saved URL is unchanged.");
+  if (!/^postgres(ql)?:\/\/[^\s"'`]+$/.test(url) || !URL.canParse(url)) {
+    throw new UsageError("That is not a database URL. It should look like postgresql://user:password@host/database");
+  }
+  const host = new URL(url).hostname;
+  if (LOCAL_HOSTS.has(host)) throw new UsageError("That is the local database, which needs no URL: leave out --remote.");
+
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 15_000 });
+  try {
+    await client.connect();
+  } catch (error) {
+    throw new UsageError(`Could not connect to ${host}, so nothing was saved: ${(error as Error).message}`);
+  } finally {
+    await client.end().catch(() => {});
+  }
+
+  // Keep the file's other variables as they are.
+  const current = existsSync(REMOTE_ENV_FILE) ? readFileSync(REMOTE_ENV_FILE, "utf8") : "";
+  const others = current.split("\n").filter((line) => !/^\s*(export\s+)?DATABASE_URL\s*=/.test(line));
+  writeFileSync(REMOTE_ENV_FILE, [`DATABASE_URL="${url}"`, ...others].join("\n").trimEnd() + "\n", { mode: 0o600 });
+  chmodSync(REMOTE_ENV_FILE, 0o600);
+  console.log(`Saved ${host} in .env.prod. Try: pnpm admin list --remote`);
+}
+
+async function main(): Promise<void> {
+  const flags = ["--yes", "--remote"];
+  const args = process.argv.slice(2);
+  const remote = args.includes("--remote");
+  const confirmed = remote || args.includes("--yes");
+  const [command, ...rest] = args.filter((arg) => !flags.includes(arg));
+  if (!command || rest.some((arg) => arg.startsWith("--"))) throw new UsageError(USAGE);
+  if (command === "set-url" && rest.length === 0) return await setUrl();
+
+  const url = remote ? remoteDatabaseUrl() : resolveDatabaseUrl();
   if (!url) throw new UsageError("No database configured: set DATABASE_URL or the POSTGRES_* variables.");
   const host = new URL(url).hostname;
   const local = LOCAL_HOSTS.has(host);
-  console.log(`Database: ${host}${local ? " (local)" : ""}`);
+  console.log(`Database: ${host}${local ? " (local)" : " (remote)"}`);
 
   const writes = command === "grant" || command === "create" || command === "revoke";
   if (writes && !local && !confirmed) {
