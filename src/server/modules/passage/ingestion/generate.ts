@@ -17,10 +17,10 @@ const AI_TIMEOUT_MS = 170_000;
 
 const METADATA_SAMPLE_WORDS = 500;
 
-const METADATA_INSTRUCTIONS = `You label English passages for language learners.
+const METADATA_INSTRUCTIONS = `You write titles for passages that language learners read.
 
 The text you receive is the OPENING of a longer passage, not the whole passage.
-Judge the topic and level from exactly what is there. Never guess at what the rest of the passage contains.
+Judge the topic from exactly what is there. Never guess at what the rest of the passage contains.
 Never invent facts, names, or numbers the text does not state.`;
 
 /**
@@ -137,12 +137,12 @@ async function generatePassage(
 
 export type GeneratedPassage = {
   content: string;
-  /** Null when only the label failed; the passage itself is still usable. */
+  /** Null when only the title failed; the passage itself is still usable. */
   metadata: PassageMetadata | null;
 };
 
 /**
- * Writes the reading passage and labels it, without touching the database, so
+ * Writes the reading passage and its title, without touching the database, so
  * evals can call it directly. Calls are recorded against the job when one is given.
  */
 export async function generatePassageContent(args: {
@@ -181,8 +181,8 @@ export async function runPassageProcessing(args: {
     passageId: args.passageId,
     content,
     title: meta?.title || args.userTitle || titleFromContent(content),
-    // A chosen level is what the passage was written at; otherwise trust the label.
-    cefrLevel: options.targetLevel !== "AUTO" ? options.targetLevel : (meta?.cefrLevel ?? null),
+    // The level the learner asked for. A model's guess is too unreliable to show as one.
+    cefrLevel: options.targetLevel !== "AUTO" ? options.targetLevel : null,
   });
   // Deleted while processing: fail the step so the workflow does not report success.
   if (!passage) {

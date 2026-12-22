@@ -39,7 +39,7 @@ export type PassageListItem = z.infer<typeof passageListItemSchema>;
 export const PassageTargetLevel = { AUTO: "AUTO", A2: "A2", B1: "B1", B2: "B2", C1: "C1" } as const;
 export type PassageTargetLevel = (typeof PassageTargetLevel)[keyof typeof PassageTargetLevel];
 export const PASSAGE_TARGET_LEVEL_LABEL: Record<PassageTargetLevel, string> = {
-  AUTO: "Tự động",
+  AUTO: "Mặc định (B1-B2)",
   A2: "A2",
   B1: "B1",
   B2: "B2",
@@ -114,16 +114,13 @@ export type CreatePassageInput = z.infer<typeof CreatePassageInputSchema>;
  * Metadata only. The cleaned passage comes back from a separate plain-text
  * call: wrapping a whole passage in a JSON string field pays escaping and
  * schema-constrained decoding on the largest payload in the app, and ties the
- * cheap title/level result to the slow one.
+ * cheap title to the slow one.
  */
 export const passageMetadataSchema = z.object({
   title: z
     .string()
     .min(1)
     .describe("Concise descriptive title capturing the main topic."),
-  cefrLevel: z
-    .enum(CEFRLevel)
-    .describe("CEFR level of the passage. Exactly one of: A1, A2, B1, B2, C1, C2."),
 });
 
 export type PassageMetadata = z.infer<typeof passageMetadataSchema>;

@@ -1,8 +1,6 @@
 import type { CEFRLevel } from "@/shared/enums";
 import { Badge, type BadgeVariant } from "@/client/components/ui/badge";
 
-const FALLBACK_LEVEL: CEFRLevel = "B2";
-
 const CEFR_BADGE_VARIANT = {
   A1: "cefrA1",
   A2: "cefrA2",
@@ -12,20 +10,20 @@ const CEFR_BADGE_VARIANT = {
   C2: "cefrC2",
 } as const satisfies Record<CEFRLevel, BadgeVariant>;
 
+/** The level the learner asked for, not a measurement of the passage. */
 export function CefrBadge({
   level,
   className,
 }: {
-  level?: CEFRLevel | null;
+  level: CEFRLevel;
   className?: string;
 }) {
-  const resolved = level ?? FALLBACK_LEVEL;
   return (
     <Badge
-      variant={CEFR_BADGE_VARIANT[resolved]}
+      variant={CEFR_BADGE_VARIANT[level]}
       className={className}
     >
-      {resolved}
+      Mục tiêu: {level}
     </Badge>
   );
 }

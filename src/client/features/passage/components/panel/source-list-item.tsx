@@ -35,9 +35,13 @@ function formatDate(createdAt: Date): string {
   return createdAt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-/** "B1 · 420 từ · 24/11/2026"; a missing level is simply left out. */
+/** "Mục tiêu: B1 · 420 từ · 24/11/2026"; without a chosen level that part is left out. */
 function metaLine(item: PassageListItem): string {
-  return [item.cefrLevel, `${item.wordCount.toLocaleString("vi-VN")} từ`, formatDate(new Date(item.createdAt))]
+  return [
+    item.cefrLevel && `Mục tiêu: ${item.cefrLevel}`,
+    `${item.wordCount.toLocaleString("vi-VN")} từ`,
+    formatDate(new Date(item.createdAt)),
+  ]
     .filter(Boolean)
     .join(" · ");
 }

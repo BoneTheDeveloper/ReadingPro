@@ -80,7 +80,10 @@ const FORMAT_RULES: Record<QuestionFormat, string> = {
 };
 
 function levelLine(cefrLevel: CEFRLevel | null) {
-  return cefrLevel ? `The passage is CEFR ${cefrLevel}; keep question language at or below that level.` : "";
+  // Without a chosen level a passage is written for B1-B2 readers.
+  return cefrLevel
+    ? `The passage is CEFR ${cefrLevel}; keep question language at or below that level.`
+    : "The passage is written for CEFR B1-B2 readers; keep question language at or below B2.";
 }
 
 // ─── Questions ─────────────────────────────────────────────────────
