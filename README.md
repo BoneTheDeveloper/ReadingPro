@@ -78,6 +78,8 @@ pnpm admin create <email> <username> [name]   # a new account; prints its passwo
 pnpm admin revoke <email or username>
 ```
 
+Locally, `pnpm db:seed-test-accounts` also creates a ready-made admin, `manual_admin`.
+
 For production, point it at the production database. A write to any database
 that is not local also needs `--yes`:
 
@@ -272,11 +274,11 @@ pnpm test:e2e:install   # once: downloads the headless Chromium shell
 pnpm test:e2e           # reuses running dev servers, or starts and stops them
 ```
 
-They sign in with local test accounts that each test recreates. To sign in by
-hand with the same accounts, run `pnpm db:seed-test-accounts`: it prints the
-FREE and PRO logins (password `e2e-pass-123`). The accounts live only in the
-local database, end in `@test.invalid`, and are deleted by every `pnpm test`;
-seed them again afterwards. Both commands refuse a database that is not on
+They sign in with their own accounts (`@test.invalid`), which each test recreates
+and `pnpm test` deletes. To check the app by hand, run `pnpm db:seed-test-accounts`:
+it creates separate FREE, PRO and admin accounts (`@manual.invalid`, password
+`e2e-pass-123`) that no test command touches. Running it again keeps them as they
+are; `--reset` recreates them. Both commands refuse a database that is not on
 `localhost`. Code lives in `e2e/`, the accounts in `e2e/test-accounts.ts`. Each test creates its own throwaway users and deletes them, so
 your own data is not touched.
 

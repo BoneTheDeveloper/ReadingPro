@@ -1,7 +1,7 @@
 // Sample vocabulary for manual checks of the vocabulary features: decks, every
 // card state, words due today, lapsed and fading words for the AI quiz, a
 // cloze word and a suspended one. Only `pnpm db:seed-test-accounts` adds it;
-// browser tests start from empty accounts. Relative `.ts` imports only.
+// browser tests start from empty word lists. Relative `.ts` imports only.
 import type pg from "pg";
 
 type Status = "NEW" | "LEARNING" | "REVIEW" | "RELEARNING";
