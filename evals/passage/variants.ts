@@ -1,6 +1,6 @@
 // The setups the passage suite compares. The first is the app's own; any field a
-// variant leaves out keeps the app's value (PASSAGE_DEFAULTS and
-// buildPassageInstructions in generate.ts). For example:
+// variant leaves out keeps the app's value (passageContentTask in
+// passage-tasks.ts). For example:
 //   { name: "gpt-4o-mini", overrides: { model: "openai/gpt-4o-mini" } }
 //   { name: "extra rule", overrides: { instructions: (current) => `${current}\n- ...` } }
 import type { PassageGenerationOverrides } from "@/server/modules/passage/ingestion/generate";

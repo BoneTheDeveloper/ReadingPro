@@ -3,7 +3,7 @@
 // compares the two.
 import { z } from "zod";
 import { generateFlashcards, generateQuestions } from "@/server/modules/artifact/artifact-generator";
-import type { AiOverrides } from "@/server/lib/ai-overrides";
+import type { AiOverrides } from "@/server/modules/ai-job";
 import { CEFRLevel } from "@/shared/enums";
 import { flashcardGenerationOptionsSchema, questionGenerationOptionsSchema } from "@/shared/studio/generation-options";
 import { caseId, loadCases } from "../lib/cases";
@@ -25,7 +25,7 @@ defineSuite({
   ),
   variants,
   run: (testCase, overrides) =>
-    generateQuestions(testCase.passage, testCase.cefrLevel, testCase.options, undefined, overrides),
+    generateQuestions(testCase.passage, testCase.cefrLevel, testCase.options, { overrides }),
   // The app drops malformed questions silently, so the count matters.
   checkNames: ["question_count", "distinct_options", "source_faithfulness"],
   check: ({ passage, options }, { questions }) => [
@@ -69,7 +69,7 @@ defineSuite({
   ),
   variants,
   run: (testCase, overrides) =>
-    generateFlashcards(testCase.passage, testCase.cefrLevel, testCase.options, undefined, overrides),
+    generateFlashcards(testCase.passage, testCase.cefrLevel, testCase.options, { overrides }),
   checkNames: ["card_count", "front_faithfulness", "example_as_requested"],
   check: ({ passage, options }, { cards }) => [
     check("card_count", cards.length === options.count ? [] : [`${cards.length} of ${options.count}`], "all written"),

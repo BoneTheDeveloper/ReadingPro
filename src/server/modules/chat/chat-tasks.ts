@@ -1,4 +1,5 @@
 import type { ModelMessage } from "ai";
+import { defineAiTask } from "@/server/modules/ai-job";
 import { MAX_TEXT_CHARS, type StudyChatLanguage } from "@/shared/studio/chat";
 
 const STUDY_CHAT_SYSTEM_PROMPT_EN = [
@@ -40,33 +41,25 @@ const STUDY_CHAT_SYSTEM_PROMPT_VI = [
   "Không thêm câu mời chào hay gợi ý ở cuối.",
 ].join("\n");
 
-export function getStudyChatSystemPrompt(language: StudyChatLanguage): string {
-  return language === "vi" ? STUDY_CHAT_SYSTEM_PROMPT_VI : STUDY_CHAT_SYSTEM_PROMPT_EN;
-}
-
-const STUDY_CHAT_MODEL = "openai/gpt-6-luna";
-
-/** The whole tutor request, shared by the chat route and its eval. */
-export function buildStudyChatRequest(args: {
+type StudyChatInput = {
   passage: { id: string; title: string; content: string };
   language: StudyChatLanguage;
   messages: ModelMessage[];
-}) {
-  const passageContext = `
-Passage title: ${args.passage.title}
-Passage ID: ${args.passage.id}
+};
+
+const passageContext = ({ passage }: StudyChatInput) => `Selected passage context:
+Passage title: ${passage.title}
+Passage ID: ${passage.id}
 
 Passage content:
-${args.passage.content.slice(0, MAX_TEXT_CHARS)}
-  `.trim();
+${passage.content.slice(0, MAX_TEXT_CHARS).trimEnd()}`;
 
-  return {
-    model: STUDY_CHAT_MODEL,
-    system: getStudyChatSystemPrompt(args.language),
-    messages: [
-      { role: "user" as const, content: `Selected passage context:\n${passageContext}` },
-      ...args.messages,
-    ],
-    temperature: 0.4,
-  };
-}
+/** The tutor's answer to the latest message. */
+export const studyChatTask = defineAiTask({
+  name: "chat.answer",
+  model: "openai/gpt-6-luna",
+  temperature: 0.4,
+  instructions: ({ language }: StudyChatInput) =>
+    language === "vi" ? STUDY_CHAT_SYSTEM_PROMPT_VI : STUDY_CHAT_SYSTEM_PROMPT_EN,
+  prompt: (input) => [{ role: "user", content: passageContext(input) }, ...input.messages],
+});

@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { generateObject } from "ai";
+import { generateText } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { start } from "workflow/api";
 import { pool } from "@/server/lib/db";
 import { QuizCreateInputSchema } from "@/shared/vocabulary/quiz-schema";
 import { createTestUser, deleteTestUsers } from "@/server/test/users";
 import { storeVocabularyItemForUser } from "../items/vocabulary-item-service";
-import { quizOutputSchema } from "./quiz-prompts";
 import { generateAndStoreQuiz } from "./quiz-generator";
 import {
   applyQuizForUser,
@@ -21,7 +20,7 @@ import { failQuizStep } from "./workflow/steps";
 
 vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("ai")>()),
-  generateObject: vi.fn(),
+  generateText: vi.fn(),
 }));
 
 // The workflow runtime is not running in tests; each test runs the step itself.
@@ -58,18 +57,18 @@ async function learnedWords(userId: string, count: number, daysAgo = 3): Promise
   return cardIds;
 }
 
-const model = vi.mocked(generateObject);
+const model = vi.mocked(generateText);
 /**
  * Answers only the quiz call: saving a word also starts background AI work,
  * which must not use up or trip over the quiz's mocked answer.
  */
 const forQuiz = (answer: () => unknown) =>
-  model.mockImplementation((async (args?: { schema?: unknown }) =>
-    args?.schema === quizOutputSchema ? answer() : new Promise(() => {})) as never);
+  model.mockImplementation((async (args?: { instructions?: string }) =>
+    args?.instructions?.includes("vocabulary review quiz") ? answer() : new Promise(() => {})) as never);
 /** A well-formed answer for every possible ref; unknown refs are dropped by the service. */
 function answerEverything() {
   forQuiz(() => ({
-    object: {
+    output: {
       questions: Array.from({ length: 20 }, (_, i) => ({
         ref: i + 1,
         stem: "Chọn đáp án ____",

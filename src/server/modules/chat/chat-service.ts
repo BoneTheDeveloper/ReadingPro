@@ -1,14 +1,15 @@
+import { streamAiTask } from "@/server/modules/ai-job";
 import { consumeQuota } from "@/server/modules/subscription";
-import { convertToModelMessages, generateId, streamText, type UIMessage } from "ai";
+import { convertToModelMessages, generateId, type UIMessage } from "ai";
 import { requireOwnedPassage } from "@/server/modules/passage";
 import { MAX_TEXT_CHARS, type StudyChatLanguage } from "@/shared/studio/chat";
-import { buildStudyChatRequest } from "./chat-prompts";
 import {
   createChatMessage,
   deleteChatHistory,
   listChatHistory,
   type ChatRole,
 } from "./chat-repository";
+import { studyChatTask } from "./chat-tasks";
 
 function extractMessageText(message: UIMessage): string {
   return message.parts
@@ -60,7 +61,7 @@ export async function streamStudyChatForUser(params: {
 
   const modelMessages = await convertToModelMessages([...historyMessages, ...messages]);
 
-  const result = streamText(buildStudyChatRequest({ passage, language, messages: modelMessages }));
+  const result = streamAiTask(studyChatTask, { passage, language, messages: modelMessages });
 
   // AI SDK documented persistence path: originalMessages and generateMessageId
   // keep message ids consistent between client and server.

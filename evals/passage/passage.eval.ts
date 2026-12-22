@@ -1,11 +1,8 @@
 // Passage generation evals: every case in ./cases runs through the real
 // generation code (real models, no database), then code checks and a judge.
-import { resolveInstructions } from "@/server/lib/ai-overrides";
-import {
-  PASSAGE_DEFAULTS,
-  buildPassageInstructions,
-  generatePassageContent,
-} from "@/server/modules/passage/ingestion/generate";
+import { resolveAiTask } from "@/server/modules/ai-job/ai-task";
+import { generatePassageContent } from "@/server/modules/passage/ingestion/generate";
+import { passageContentTask, passageTitleTask } from "@/server/modules/passage/ingestion/passage-tasks";
 import { normalizeSource } from "@/server/modules/passage/ingestion/preprocess";
 import { passageGenerationOptionsSchema } from "@/shared/passage/schema";
 import { loadCases } from "../lib/cases";
@@ -21,21 +18,16 @@ defineSuite({
   variants: passageVariants,
   run: async (testCase, overrides) => {
     const options = passageGenerationOptionsSchema.parse(testCase.options);
-    const generated = await generatePassageContent({
-      normalizedText: normalizeSource(testCase.sourceType, testCase.text),
-      options,
-      overrides,
-    });
+    const source = normalizeSource(testCase.sourceType, testCase.text);
+    const generated = await generatePassageContent({ normalizedText: source, options, overrides });
     return {
       content: generated.content,
       metadata: generated.metadata,
       words: countWords(generated.content),
       setup: {
-        model: overrides.model || PASSAGE_DEFAULTS.model,
-        temperature: overrides.temperature ?? PASSAGE_DEFAULTS.temperature,
-        metadataModel: overrides.metadataModel || PASSAGE_DEFAULTS.metadataModel,
+        ...resolveAiTask(passageContentTask, { source, options }, overrides),
+        titleModel: overrides.title?.model || passageTitleTask.model,
         judgeModel: JUDGE_MODEL,
-        instructions: resolveInstructions(buildPassageInstructions(options), overrides),
       },
     };
   },

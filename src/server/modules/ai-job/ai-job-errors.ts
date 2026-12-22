@@ -1,4 +1,4 @@
-import { APICallError, NoObjectGeneratedError } from "ai";
+import { APICallError, NoObjectGeneratedError, NoOutputGeneratedError } from "ai";
 import { ZodError } from "zod";
 import { AppError } from "@/server/lib/errors";
 
@@ -25,7 +25,13 @@ export function classifyAiError(error: unknown): AiErrorInfo {
   const message = (error instanceof Error ? error.message : String(error)).slice(0, MESSAGE_LIMIT);
   if (error instanceof AppError) return { code: error.reason, message };
   if (isTimeout(error)) return { code: "ai.timeout", message };
-  if (NoObjectGeneratedError.isInstance(error) || error instanceof ZodError) return { code: "ai.invalid_output", message };
+  if (
+    NoObjectGeneratedError.isInstance(error) ||
+    NoOutputGeneratedError.isInstance(error) ||
+    error instanceof ZodError
+  ) {
+    return { code: "ai.invalid_output", message };
+  }
   if (APICallError.isInstance(error)) return { code: "ai.provider_error", message };
   return { code: "internal", message };
 }

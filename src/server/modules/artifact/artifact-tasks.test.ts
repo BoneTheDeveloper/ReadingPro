@@ -4,7 +4,7 @@ import {
   flashcardGenerationOptionsSchema,
   questionGenerationOptionsSchema,
 } from "@/shared/studio/generation-options";
-import { buildFlashcardPrompt, buildQuestionPrompt, normalizeFlashcards, normalizeQuestions, questionOutputSchemaFor } from "./artifact-prompts";
+import { flashcardsTask, normalizeFlashcards, normalizeQuestions, questionOutputSchemaFor, questionsTask } from "./artifact-tasks";
 
 const q = (over: Partial<Parameters<typeof normalizeQuestions>[0]["questions"][number]> = {}) => ({
   format: "MULTIPLE_CHOICE" as const,
@@ -20,7 +20,7 @@ describe("question generation", () => {
   it("defaults reproduce the original fixed set: 5 multiple-choice questions", () => {
     const options = questionGenerationOptionsSchema.parse({});
     expect(options).toMatchObject({ count: 5, formats: ["MULTIPLE_CHOICE"], difficulty: "MEDIUM" });
-    expect(buildQuestionPrompt("text", options, null).prompt).toContain("exactly 5 questions");
+    expect(questionsTask.prompt({ passage: "text", options, cefrLevel: null })).toContain("exactly 5 questions");
   });
 
   it("turns each option into an instruction", () => {
@@ -31,8 +31,9 @@ describe("question generation", () => {
       focus: ["VOCABULARY"],
       explanationLanguage: "VI",
     });
-    const { instructions, prompt } = buildQuestionPrompt("text", options, "B1");
-    expect(prompt).toContain("exactly 10 questions");
+    const input = { passage: "text", options, cefrLevel: "B1" as const };
+    const instructions = questionsTask.instructions(input);
+    expect(questionsTask.prompt(input)).toContain("exactly 10 questions");
     expect(instructions).toContain("FILL_BLANK:");
     expect(instructions).toContain("TRUE_FALSE_NOT_GIVEN:");
     expect(instructions).not.toContain("MULTIPLE_CHOICE:");
@@ -72,7 +73,7 @@ describe("flashcard generation", () => {
   it("defaults reproduce the original 5-card deck", () => {
     const options = flashcardGenerationOptionsSchema.parse({});
     expect(options.count).toBe(5);
-    expect(buildFlashcardPrompt("text", options, null).prompt).toContain("exactly 5 flashcards");
+    expect(flashcardsTask.prompt({ passage: "text", options, cefrLevel: null })).toContain("exactly 5 flashcards");
   });
 
   it("dedupes fronts, keeps examples only when asked, and trims to count", () => {

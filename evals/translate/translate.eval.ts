@@ -1,8 +1,8 @@
 // Word lookup evals: the app's translate call on the words in ./cases, checked
 // against accepted answers. No judge.
 import { z } from "zod";
-import type { AiOverrides } from "@/server/lib/ai-overrides";
-import { translateWord } from "@/server/modules/translate/translate-service";
+import { runAiTask, type AiOverrides } from "@/server/modules/ai-job";
+import { translateWordTask } from "@/server/modules/translate/translate-tasks";
 import { PartOfSpeech } from "@/shared/enums";
 import { TranslateInputSchema } from "@/shared/reading/schema";
 import { caseId, loadCases } from "../lib/cases";
@@ -32,7 +32,11 @@ defineSuite({
   cases: loadCases(new URL("./cases/", import.meta.url), schema),
   variants,
   run: (testCase, overrides) =>
-    translateWord(TranslateInputSchema.parse({ word: testCase.word, context: testCase.context }), overrides),
+    runAiTask(
+      translateWordTask,
+      TranslateInputSchema.parse({ word: testCase.word, context: testCase.context }),
+      { overrides },
+    ),
   checkNames: ["meaning_accuracy", "lemma_accuracy", "pos_accuracy"],
   check: ({ expect }, output) => [
     check(

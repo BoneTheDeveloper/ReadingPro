@@ -97,19 +97,19 @@ export async function failStaleAiJobs(userId: string, kind: AiJobKind, now = new
 type Usage = { inputTokens?: number | undefined; outputTokens?: number | undefined };
 
 /**
- * Times one model call and records its model, outcome and token use against
- * the job. Without a job id (for example in evals) nothing is recorded. A
- * failed insert is logged and never fails the call.
+ * Times one model call and records its model, outcome and token use, against
+ * its job when it has one. Only the first outcome counts: a broken stream
+ * reports its error and may still report an end. A failed insert is logged and
+ * never fails the call.
  */
-export async function trackAiCall<T extends { usage?: Usage }>(
-  call: { jobId: string | undefined; feature: string; model: string },
-  run: () => Promise<T>,
-): Promise<T> {
+export function startAiCall(call: { jobId: string | undefined; feature: string; model: string }) {
   const startedAt = performance.now();
+  let recorded = false;
   const record = async (status: "OK" | "ERROR" | "TIMEOUT", errorCode: string | null, usage: Usage | undefined) => {
-    if (!call.jobId) return;
+    if (recorded) return;
+    recorded = true;
     await insertAiCall({
-      jobId: call.jobId,
+      jobId: call.jobId ?? null,
       feature: call.feature,
       model: call.model,
       status,
@@ -117,17 +117,18 @@ export async function trackAiCall<T extends { usage?: Usage }>(
       latencyMs: Math.round(performance.now() - startedAt),
       inputTokens: usage?.inputTokens ?? null,
       outputTokens: usage?.outputTokens ?? null,
+      // Set by Vercel; it pins the prompt, schema and settings that ran.
+      release: process.env.VERCEL_GIT_COMMIT_SHA || null,
     }).catch((error: unknown) => log.warn({ err: error, ...call }, "could not record the AI call"));
   };
 
-  try {
-    const result = await run();
-    await record("OK", null, result.usage);
-    return result;
-  } catch (error) {
-    const { code } = classifyAiError(error);
-    const usage = error instanceof Error && "usage" in error ? (error.usage as Usage | undefined) : undefined;
-    await record(code === "ai.timeout" ? "TIMEOUT" : "ERROR", code, usage);
-    throw error;
-  }
+  return {
+    succeed: (usage: Usage | undefined) => record("OK", null, usage),
+    fail: async (error: unknown) => {
+      const { code, message } = classifyAiError(error);
+      log.warn({ ...call, code, message }, "AI call failed");
+      const usage = error instanceof Error && "usage" in error ? (error.usage as Usage | undefined) : undefined;
+      await record(code === "ai.timeout" ? "TIMEOUT" : "ERROR", code, usage);
+    },
+  };
 }
