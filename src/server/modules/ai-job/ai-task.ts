@@ -24,20 +24,20 @@ export type ObjectTask<I, T> = AiTaskBase<I> & { schema: (input: I) => ZodType<T
 type AiTask<I> = TextTask<I> | ObjectTask<I, unknown>;
 
 /** What an eval may change about a call. The app passes none of it. */
-export type AiOverrides = {
+export type AiOverrides<I = unknown> = {
   model?: string;
-  /** A whole prompt, or a function that edits the one the app built for this input. */
-  instructions?: string | ((current: string) => string);
   temperature?: number;
+  /** A whole system prompt, used in place of the task's own. */
+  instructions?: (input: I) => string;
   /** Lets an eval meter the call; `step` is the task's name. */
   wrapModel?: (modelId: string, step: string) => LanguageModel;
 };
 
-export type AiCallOptions = {
+export type AiCallOptions<I = unknown> = {
   /** The job the call belongs to; calls made while a user waits have none. */
   jobId?: string;
   /** Marks an eval's call, which is never recorded. */
-  overrides?: AiOverrides;
+  overrides?: AiOverrides<I>;
 };
 
 export function defineAiTask<I>(task: TextTask<I>): TextTask<I>;
@@ -47,19 +47,15 @@ export function defineAiTask(task: unknown) {
 }
 
 /** The settings a call runs with, after any overrides. */
-export function resolveAiTask<I>(task: AiTask<I>, input: I, overrides: AiOverrides = {}) {
-  const current = task.instructions(input);
+export function resolveAiTask<I>(task: AiTask<I>, input: I, overrides: AiOverrides<I> = {}) {
   return {
     model: overrides.model || task.model,
     temperature: overrides.temperature ?? task.temperature,
-    instructions:
-      typeof overrides.instructions === "function"
-        ? overrides.instructions(current)
-        : overrides.instructions || current,
+    instructions: (overrides.instructions ?? task.instructions)(input),
   };
 }
 
-function buildRequest<I>(task: AiTask<I>, input: I, overrides?: AiOverrides) {
+function buildRequest<I>(task: AiTask<I>, input: I, overrides?: AiOverrides<I>) {
   const { model, temperature, instructions } = resolveAiTask(task, input, overrides);
   return {
     model: overrides?.wrapModel ? overrides.wrapModel(model, task.name) : model,
@@ -72,12 +68,12 @@ function buildRequest<I>(task: AiTask<I>, input: I, overrides?: AiOverrides) {
 }
 
 /** Runs a task and returns its text, or its object checked against the schema. */
-export function runAiTask<I>(task: TextTask<I>, input: I, options?: AiCallOptions): Promise<string>;
-export function runAiTask<I, T>(task: ObjectTask<I, T>, input: I, options?: AiCallOptions): Promise<T>;
+export function runAiTask<I>(task: TextTask<I>, input: I, options?: AiCallOptions<NoInfer<I>>): Promise<string>;
+export function runAiTask<I, T>(task: ObjectTask<I, T>, input: I, options?: AiCallOptions<NoInfer<I>>): Promise<T>;
 export async function runAiTask<I>(
   task: AiTask<I>,
   input: I,
-  { jobId, overrides }: AiCallOptions = {},
+  { jobId, overrides }: AiCallOptions<I> = {},
 ): Promise<unknown> {
   const request = buildRequest(task, input, overrides);
   const call = overrides ? null : startAiCall({ jobId, feature: task.name, model: task.model });

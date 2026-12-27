@@ -1,0 +1,20 @@
+{
+  "id": "en-science-dense",
+  "note": "Dense English science text; the terms must survive.",
+  "sourceType": "TEXT",
+  "text": "Photosynthesis is the biochemical process through which chlorophyll-containing organisms convert light energy into chemical energy. Within the chloroplasts, light-dependent reactions split water molecules, releasing oxygen as a by-product and generating energy carriers. These carriers subsequently power the Calvin cycle, in which atmospheric carbon dioxide is incorporated into glucose. The resulting sugars sustain the plant's growth and, indirectly, nearly every food chain on Earth. Consequently, factors such as light intensity, temperature and carbon dioxide concentration substantially influence the rate at which this process occurs.",
+  "options": {
+    "tone": "NEUTRAL",
+    "targetWords": 150
+  },
+  "expect": {
+    "mustKeep": [
+      "oxygen",
+      "carbon dioxide",
+      "light",
+      "Calvin cycle"
+    ],
+    "mustNotContain": [],
+    "judge": "Keeps the scientific terms, such as chloroplasts and the Calvin cycle. Still says plants use light, water and carbon dioxide to make sugar and give off oxygen, and that light, temperature and carbon dioxide change the speed."
+  }
+}

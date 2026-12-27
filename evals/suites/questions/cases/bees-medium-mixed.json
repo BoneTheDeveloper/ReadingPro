@@ -1,0 +1,13 @@
+{
+  "id": "bees-medium-mixed",
+  "note": "All three formats; the cause of the bigger harvest is uncertain.",
+  "passage": "honey",
+  "options": {
+    "count": 5,
+    "formats": [
+      "MULTIPLE_CHOICE",
+      "TRUE_FALSE_NOT_GIVEN",
+      "FILL_BLANK"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "ferry-easy",
+  "note": "Easy questions with English explanations; the passage has several numbers.",
+  "passage": "ferry",
+  "options": {
+    "count": 5,
+    "difficulty": "EASY",
+    "explanationLanguage": "EN"
+  }
+}

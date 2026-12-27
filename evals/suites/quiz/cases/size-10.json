@@ -1,0 +1,66 @@
+{
+  "id": "size-10",
+  "note": "The app's default size, with and without sentences.",
+  "words": [
+    {
+      "term": "borrow",
+      "translation": "mượn",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "deadline",
+      "translation": "hạn chót",
+      "partofSpeech": "NOUN",
+      "contextSentence": "The deadline for the report is Friday."
+    },
+    {
+      "term": "curious",
+      "translation": "tò mò",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": null
+    },
+    {
+      "term": "carefully",
+      "translation": "cẩn thận",
+      "partofSpeech": "ADVERB",
+      "contextSentence": null
+    },
+    {
+      "term": "neighbor",
+      "translation": "hàng xóm",
+      "partofSpeech": "NOUN",
+      "contextSentence": "Our neighbor waters the plants when we travel."
+    },
+    {
+      "term": "improve",
+      "translation": "cải thiện",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "crowded",
+      "translation": "đông đúc",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": "The bus was so crowded that we had to stand."
+    },
+    {
+      "term": "give up",
+      "translation": "từ bỏ",
+      "partofSpeech": "OTHER",
+      "contextSentence": null
+    },
+    {
+      "term": "evidence",
+      "translation": "bằng chứng",
+      "partofSpeech": "NOUN",
+      "contextSentence": null
+    },
+    {
+      "term": "rarely",
+      "translation": "hiếm khi",
+      "partofSpeech": "ADVERB",
+      "contextSentence": "She rarely eats breakfast at home."
+    }
+  ]
+}

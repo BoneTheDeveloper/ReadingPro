@@ -1,7 +1,6 @@
 import { AppError } from "@/server/lib/errors";
 import { runAiTask, type AiCallOptions } from "@/server/modules/ai-job";
 import { requireOwnedPassage } from "@/server/modules/passage";
-import type { CEFRLevel } from "@/shared/enums";
 import { StudioArtifactType } from "@/shared/enums";
 import {
   questionContentSchema,
@@ -12,30 +11,36 @@ import {
 import {
   flashcardGenerationOptionsSchema,
   questionGenerationOptionsSchema,
+  type FlashcardGenerationOptions,
+  type QuestionGenerationOptions,
 } from "@/shared/studio/generation-options";
 import { updateArtifactStatus } from "./artifact-repository";
-import { flashcardsTask, normalizeFlashcards, normalizeQuestions, questionsTask } from "./artifact-tasks";
+import {
+  flashcardsTask,
+  normalizeFlashcards,
+  normalizeQuestions,
+  questionsTask,
+  type ArtifactInput,
+} from "./artifact-tasks";
 
 export async function generateQuestions(
   passage: string,
-  cefrLevel: CEFRLevel | null,
   rawOptions: unknown,
-  call?: AiCallOptions,
+  call?: AiCallOptions<ArtifactInput<QuestionGenerationOptions>>,
 ): Promise<QuestionContent> {
   const options = questionGenerationOptionsSchema.parse(rawOptions ?? {});
-  const output = await runAiTask(questionsTask, { passage, cefrLevel, options }, call);
+  const output = await runAiTask(questionsTask, { passage, options }, call);
   // Fails the workflow (artifact → FAILED) when nothing usable came back.
   return questionContentSchema.parse({ questions: normalizeQuestions(output, options), settings: options });
 }
 
 export async function generateFlashcards(
   passage: string,
-  cefrLevel: CEFRLevel | null,
   rawOptions: unknown,
-  call?: AiCallOptions,
+  call?: AiCallOptions<ArtifactInput<FlashcardGenerationOptions>>,
 ): Promise<FlashcardContent> {
   const options = flashcardGenerationOptionsSchema.parse(rawOptions ?? {});
-  const output = await runAiTask(flashcardsTask, { passage, cefrLevel, options }, call);
+  const output = await runAiTask(flashcardsTask, { passage, options }, call);
   return flashcardContentSchema.parse({ cards: normalizeFlashcards(output, options), settings: options });
 }
 
@@ -60,7 +65,7 @@ export async function generateAndStoreArtifact(args: {
     throw new Error(`Unknown artifact type: ${args.type}`);
   }
 
-  const content = await generate(passage.content, passage.cefrLevel, args.options, { jobId: args.jobId });
+  const content = await generate(passage.content, args.options, { jobId: args.jobId });
 
   const artifact = await updateArtifactStatus({
     id: args.artifactId,

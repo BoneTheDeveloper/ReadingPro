@@ -2,16 +2,18 @@
 
 The app makes a deck of study cards from a passage.
 
-- **What runs:** the JSON files in `evals/artifact/cases/flashcards/`. Evals do not read this page, so changes approved here must be copied to the JSON.
-- **How to review:** tick `[x]` to approve a case, or write the change you want right below it.
+- **What runs:** the JSON files in `evals/suites/flashcards/cases/`. Evals do not read this page, so a change here must also be made in the JSON.
 
 ## How cases are scored
 
-- **Code checks:** the requested number of cards, fronts taken from the passage (except CONCEPT cards), and examples present only when requested.
-- **The judge scores:** whether every back is correct for its front as used in the passage.
+- **Code checks:** the requested number of cards, fronts taken from the passage (except CONCEPT cards), an example on every word card, and examples copied from the passage.
+- **Haiku** checks card by card whether the back is correct for its front as used in the passage.
+- **Claude Code** checks that a front is a word or a fixed expression, not a piece cut from a sentence.
 - Cases have no criteria of their own; the rules above apply to all of them.
 
 ## Shared passages
+
+Evals read these from `evals/fixtures/passages/`.
 
 ### Passage A: honey
 
@@ -25,54 +27,66 @@ The app makes a deck of study cards from a passage.
 
 > Many students stay awake late before an exam, hoping that a few extra hours of study will raise their score. Research on memory suggests that this is often a poor choice. During sleep, the brain replays what it learned during the day and moves it into longer-term storage. A tired student may also read the same page several times without understanding it. Teachers therefore recommend short study sessions spread over several days, followed by a normal night of sleep. This method does not feel as intense as a long night of work, but it usually produces better results.
 
+### Passage D: canal
+
+> The Alder Canal was dug by hand between 1794 and 1801 to carry coal from the hills above Tarnwick to the harbour at Selby Point. For almost sixty years it was the busiest route in the region. Horses walked along the bank, each pulling a boat that could hold as much coal as thirty carts. Villages grew up beside the locks, and families lived on the boats all year round.
+>
+> The railway ended this trade. When a line opened in 1859, coal that had taken two days to reach the harbour arrived in three hours. The canal company cut its prices, but it could not match the speed of the trains. By 1890 only a few farm boats still used the water, and in 1926 the company closed the canal for good. Weeds spread across the surface, several locks collapsed, and one stretch near Tarnwick was filled in to make a road.
+>
+> For decades most people in the area saw the canal as a problem. It smelled in summer, and parents warned their children to keep away from it. In 1974 the council planned to fill in the rest and build houses on the land. A schoolteacher named Edith Marlow objected. She had found otters and rare water plants along the quietest section, and she invited local people to walk there with her on Sunday mornings. At first only a handful came. Within two years the walks were attracting more than a hundred people, and the council quietly dropped its plan.
+>
+> The volunteers who met on those walks later formed the Alder Canal Trust. They began by clearing rubbish: in the first winter they pulled out 212 bicycles, a piano and the remains of a small van. Repairing the locks was much harder. None of the original drawings had survived, so members had to study the ruins and copy the methods of the first builders. A retired engineer calculated that the work would take fifty years at the speed they were going. The trust then changed its approach. Instead of doing everything themselves, members trained unemployed young people in stonework and carpentry, and the government paid part of the cost because of the training. Fourteen locks were rebuilt in nine years.
+>
+> Boats returned in 2003, although only to the lower half of the canal. Today about 40,000 visitors a year walk, cycle or travel by boat there, and cafes have opened in buildings that had stood empty since the war. Not everyone is pleased with the result. House prices in the lockside villages have almost doubled, and some families whose grandparents worked on the boats can no longer afford to live there. Fishermen complain that the boats disturb the water, while the boat owners say that fishing lines damage their engines.
+>
+> The biggest argument concerns the upper half. Reopening it would mean digging out the filled section and building a bridge for the road, at a cost of around 18 million pounds. Supporters believe the full route would bring visitors to Tarnwick, which has lost most of its shops. Opponents point out that the otters now live almost entirely in the quiet upper section, the same one that Edith Marlow fought to protect. The trust is divided on the question. Its members have asked a university to study the wildlife for two years before anyone decides, and the council has agreed to wait for the report.
+
 ## Cases
 
-### bees-vocabulary-vi
+### bees-words-vi
 
 Default options: words with Vietnamese meanings.
 
-**Passage:** [Passage A: honey](#passage-a-honey), level B1
+**Passage:** [Passage A: honey](#passage-a-honey)
 
-**Options:** 5 cards; type VOCABULARY; difficulty MEDIUM; back VI_MEANING; without examples
+**Options:** 5 cards; type VOCABULARY; back VI_MEANING
 
-- [ ] Approved
+### canal-words-20
 
-### ferry-definitions
+The largest deck the app offers, from a long passage.
 
-Ten easy words with English definitions.
+**Passage:** [Passage D: canal](#passage-d-canal)
 
-**Passage:** [Passage B: ferry](#passage-b-ferry), level B1
+**Options:** 20 cards; type VOCABULARY; back VI_MEANING
 
-**Options:** 10 cards; type VOCABULARY; difficulty EASY; back EN_DEFINITION; without examples
+### ferry-ideas-vi
 
-- [ ] Approved
+Idea cards with Vietnamese answers.
 
-### ferry-phrases-vi
+**Passage:** [Passage B: ferry](#passage-b-ferry)
 
-Phrases with examples.
+**Options:** 5 cards; type CONCEPT; back VI_MEANING
 
-**Passage:** [Passage B: ferry](#passage-b-ferry), level B1
+### ferry-words-en
 
-**Options:** 5 cards; type PHRASE; difficulty MEDIUM; back VI_MEANING; with examples
+Ten words with English definitions.
 
-- [ ] Approved
+**Passage:** [Passage B: ferry](#passage-b-ferry)
 
-### sleep-concepts-en
+**Options:** 10 cards; type VOCABULARY; back EN_DEFINITION
 
-Concept cards with English answers.
+### sleep-ideas-en
 
-**Passage:** [Passage C: sleep](#passage-c-sleep), level B2
+Idea cards with English answers.
 
-**Options:** 5 cards; type CONCEPT; difficulty MEDIUM; back EN_DEFINITION; without examples
+**Passage:** [Passage C: sleep](#passage-c-sleep)
 
-- [ ] Approved
+**Options:** 5 cards; type CONCEPT; back EN_DEFINITION
 
-### sleep-hard-words
+### sleep-words-vi
 
-Harder words with examples.
+Ten words with Vietnamese meanings.
 
-**Passage:** [Passage C: sleep](#passage-c-sleep), level B2
+**Passage:** [Passage C: sleep](#passage-c-sleep)
 
-**Options:** 5 cards; type VOCABULARY; difficulty HARD; back VI_MEANING; with examples
-
-- [ ] Approved
+**Options:** 10 cards; type VOCABULARY; back VI_MEANING

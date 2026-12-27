@@ -28,7 +28,7 @@ export function createComparison(suite: string, variants: string[]) {
       const marksOf = (row: Tally[]) =>
         row
           .map((cell, i) => ({ i, change: rate(cell) - rate(row[0]!) }))
-          .filter(({ change }) => Math.abs(change) > NOTABLE_CHANGE)
+          .filter(({ i, change }) => row[0]!.total && row[i]!.total && Math.abs(change) > NOTABLE_CHANGE)
           .map(({ i, change }) => `[${i}] ${change > 0 ? "better" : "WORSE"}`)
           .join(", ");
       const totals = variants.map((_, i) => ({
@@ -40,7 +40,7 @@ export function createComparison(suite: string, variants: string[]) {
         ...variants.map((name, i) => `  [${i}] ${name}`),
         ...[...rows]
           .sort(([a], [b]) => a.localeCompare(b))
-          .filter(([, row]) => row.some((cell) => rate(cell) < 1))
+          .filter(([, row]) => row.some((cell) => cell.total && rate(cell) < 1))
           .map(([key, row]) => line(key, row, marksOf(row))),
         line("total", totals),
         "",

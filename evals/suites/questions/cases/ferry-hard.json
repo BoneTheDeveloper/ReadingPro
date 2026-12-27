@@ -1,0 +1,9 @@
+{
+  "id": "ferry-hard",
+  "note": "Hard questions must still have one answer.",
+  "passage": "ferry",
+  "options": {
+    "count": 3,
+    "difficulty": "HARD"
+  }
+}

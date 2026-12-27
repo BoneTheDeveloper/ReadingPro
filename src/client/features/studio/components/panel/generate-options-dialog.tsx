@@ -14,7 +14,6 @@ import {
   FLASHCARD_CONTENT_LABEL,
   FLASHCARD_COUNTS,
   QUESTION_COUNTS,
-  QUESTION_FOCUS_LABEL,
   QUESTION_FORMAT_LABEL,
   flashcardGenerationOptionsSchema,
   questionGenerationOptionsSchema,
@@ -127,9 +126,6 @@ function QuestionForm({ onCancel, onSubmit }: { onCancel: () => void; onSubmit: 
       <OptionField label="Dạng câu hỏi" hint="Chọn một hoặc nhiều">
         <MultiChoice options={optionsFrom(QUESTION_FORMAT_LABEL)} value={o.formats} onChange={set("formats")} min={1} />
       </OptionField>
-      <OptionField label="Kỹ năng trọng tâm" hint="Bỏ trống để cân bằng">
-        <MultiChoice options={optionsFrom(QUESTION_FOCUS_LABEL)} value={o.focus} onChange={set("focus")} />
-      </OptionField>
       <OptionField label="Ngôn ngữ giải thích">
         <SingleChoice
           options={optionsFrom(EXPLANATION_LANGUAGE_LABEL)}
@@ -160,21 +156,8 @@ function FlashcardForm({ onCancel, onSubmit }: { onCancel: () => void; onSubmit:
       <OptionField label="Nội dung thẻ">
         <SingleChoice options={optionsFrom(FLASHCARD_CONTENT_LABEL)} value={o.contentType} onChange={set("contentType")} />
       </OptionField>
-      <OptionField label="Độ khó">
-        <SingleChoice options={optionsFrom(DIFFICULTY_LABEL)} value={o.difficulty} onChange={set("difficulty")} />
-      </OptionField>
       <OptionField label="Ngôn ngữ mặt sau">
         <SingleChoice options={optionsFrom(FLASHCARD_BACK_LABEL)} value={o.back} onChange={set("back")} />
-      </OptionField>
-      <OptionField label="Câu ví dụ">
-        <SingleChoice
-          options={[
-            { value: "yes", label: "Có" },
-            { value: "no", label: "Không" },
-          ]}
-          value={o.withExample ? "yes" : "no"}
-          onChange={(v) => set("withExample")(v === "yes")}
-        />
       </OptionField>
     </FormShell>
   );

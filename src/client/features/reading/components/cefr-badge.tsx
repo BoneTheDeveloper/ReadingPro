@@ -1,29 +1,21 @@
-import type { CEFRLevel } from "@/shared/enums";
 import { Badge, type BadgeVariant } from "@/client/components/ui/badge";
+import type { CEFRLevel } from "@/shared/enums";
+import { cefrBand } from "@/shared/passage/schema";
 
-const CEFR_BADGE_VARIANT = {
-  A1: "cefrA1",
-  A2: "cefrA2",
-  B1: "cefrB1",
-  B2: "cefrB2",
-  C1: "cefrC1",
-  C2: "cefrC2",
+const BADGE_VARIANT = {
+  A1: "cefrA",
+  A2: "cefrA",
+  B1: "cefrB",
+  B2: "cefrB",
+  C1: "cefrC",
+  C2: "cefrC",
 } as const satisfies Record<CEFRLevel, BadgeVariant>;
 
-/** The level the learner asked for, not a measurement of the passage. */
-export function CefrBadge({
-  level,
-  className,
-}: {
-  level: CEFRLevel;
-  className?: string;
-}) {
+/** How difficult the passage is to read, rated by AI after it was written. */
+export function CefrBadge({ level, className }: { level: CEFRLevel; className?: string }) {
   return (
-    <Badge
-      variant={CEFR_BADGE_VARIANT[level]}
-      className={className}
-    >
-      Mục tiêu: {level}
+    <Badge variant={BADGE_VARIANT[level]} className={className}>
+      {cefrBand(level)}
     </Badge>
   );
 }

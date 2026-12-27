@@ -1,11 +1,10 @@
 import { z } from "zod";
+import { shuffle } from "@/server/lib/shuffle";
 import { defineAiTask } from "@/server/modules/ai-job";
-import type { CEFRLevel } from "@/shared/enums";
 import {
   QuestionFormat,
   type Difficulty,
   type FlashcardGenerationOptions,
-  type QuestionFocus,
   type QuestionGenerationOptions,
 } from "@/shared/studio/generation-options";
 
@@ -14,22 +13,84 @@ import {
  * explicit instruction, so a change in the UI is a change in one line here.
  */
 
+// ─── Shared by both calls ──────────────────────────────────────────
+
+const MODEL = "openai/gpt-6-luna";
+const PASSAGE_CHAR_LIMIT = 10_000;
+
+export type ArtifactInput<O> = { passage: string; options: O };
+
+/** Larger sets take longer to write; give each item its own share of time. */
+const timeoutFor = (count: number) => 30_000 + count * 6_000;
+
+const lines = (...parts: string[]) => parts.join("\n");
+const section = (tag: string, ...body: string[]) => `<${tag}>\n${lines(...body)}\n</${tag}>`;
+
+const EXAMPLE_PASSAGE =
+  "The town library used to close at six. Last year it began opening until ten on weekdays, and a grant paid for two extra staff. Visits by students doubled, but visits by older readers stayed the same. The grant ends in June, and the council has not said whether it will pay the staff after that.";
+
+// ─── Questions ─────────────────────────────────────────────────────
+
 const TRUE_FALSE_NOT_GIVEN_OPTIONS = ["True", "False", "Not Given"] as const;
 
-// ─── Output schemas sent to the model ──────────────────────────────
-// Every field is required: structured-output models handle optional fields poorly.
+const DIFFICULTY: Record<Difficulty, string> = {
+  EASY: "EASY: the answer is stated in one sentence, and the question stays close to its wording. Ask about key details and the meaning of words in context.",
+  MEDIUM:
+    "MEDIUM: the answer is stated in the passage, but the question and correct option express it in different words. Do not reuse the passage's own phrasing; names, numbers and key terms may stay. Ask about details, the main idea and the meaning of words in context.",
+  HARD: "HARD: the reader must combine two or more sentences, or work out something the passage supports but does not state. Ask about the main idea, links between ideas and inferences.",
+};
 
-const questionOutputSchema = z.object({
-  questions: z.array(
-    z.object({
-      format: z.enum(QuestionFormat),
-      text: z.string().describe("The question, or for FILL_BLANK a sentence containing exactly one ____ gap."),
-      options: z.array(z.string()).describe("4 options for MULTIPLE_CHOICE and FILL_BLANK; True, False, Not Given for TRUE_FALSE_NOT_GIVEN."),
-      correctIndex: z.number().int().describe("0-based index of the correct option."),
-      sourceText: z.string().describe("The exact sentence from the passage that supports the answer."),
-      explanation: z.string().describe("Why the correct answer is right, in 1-2 sentences."),
-    }),
-  ),
+const FORMAT: Record<QuestionFormat, string> = {
+  MULTIPLE_CHOICE: "- MULTIPLE_CHOICE: a question with exactly 4 options.",
+  TRUE_FALSE_NOT_GIVEN:
+    '- TRUE_FALSE_NOT_GIVEN: a statement with the options "True", "False", "Not Given". True: the passage supports it. False: the passage contradicts it. Not Given: the passage neither supports nor contradicts it. Vary the answers across the set.',
+  FILL_BLANK:
+    "- FILL_BLANK: a new sentence restating a key point of the passage, with one meaningful word or short phrase replaced by ____. Give exactly 4 options of the same part of speech.",
+};
+
+const CHOICE_EXAMPLE: Record<Difficulty, string> = {
+  EASY: `MULTIPLE_CHOICE
+What did the grant pay for?
+- Two more staff members (correct)
+- New books for students
+- Repairs to the building
+- Longer weekend hours`,
+  MEDIUM: `MULTIPLE_CHOICE
+How did the longer hours affect student visits?
+- They became twice as common. (correct)
+- They stayed about the same.
+- They rose only a little.
+- They fell slightly.`,
+  HARD: `MULTIPLE_CHOICE
+What suggests that the late opening may not last?
+- Pay for the extra staff is uncertain after June. (correct)
+- The council has refused to pay the extra staff.
+- Fewer students are using the library at night.
+- Older readers have asked for shorter hours.`,
+};
+
+const exampleFor = (format: QuestionFormat, difficulty: Difficulty) =>
+  ({
+    MULTIPLE_CHOICE: CHOICE_EXAMPLE[difficulty],
+    TRUE_FALSE_NOT_GIVEN: `TRUE_FALSE_NOT_GIVEN
+Older readers visited more often after the hours changed. (False)
+Most students come to the library to prepare for exams. (Not Given)`,
+    FILL_BLANK: `FILL_BLANK
+After the library changed its hours, visits by older readers were ____.
+- unchanged (correct)
+- higher
+- lower
+- unrecorded`,
+  })[format];
+
+// Every field is required: structured-output models handle optional fields poorly.
+const questionShape = z.object({
+  format: z.enum(QuestionFormat),
+  text: z.string().describe("The question, the statement, or a sentence containing exactly one ____ gap."),
+  options: z.array(z.string()),
+  correctIndex: z.number().int().describe("0-based index of the correct option."),
+  sourceText: z.string().describe("The passage sentence that best supports the answer; empty for Not Given."),
+  explanation: z.string(),
 });
 
 /**
@@ -37,101 +98,57 @@ const questionOutputSchema = z.object({
  * chosen formats or the count, and questions in another format are dropped.
  */
 export function questionOutputSchemaFor(options: QuestionGenerationOptions) {
-  const question = questionOutputSchema.shape.questions.element.extend({ format: z.enum(options.formats) });
+  const question = questionShape.extend({ format: z.enum(options.formats) });
   return z.object({ questions: z.array(question).length(options.count) });
 }
-
-const flashcardOutputSchema = z.object({
-  cards: z.array(
-    z.object({
-      front: z.string(),
-      back: z.string(),
-      example: z.string().describe("An example sentence using the front, or an empty string when examples are off."),
-    }),
-  ),
-});
-
-// ─── Settings both calls share ─────────────────────────────────────
-
-const MODEL = "openai/gpt-6-luna";
-const PASSAGE_CHAR_LIMIT = 10_000;
-
-type ArtifactInput<O> = { passage: string; cefrLevel: CEFRLevel | null; options: O };
-
-/** Larger sets take longer to write; give each item its own share of time. */
-const timeoutFor = (count: number) => 30_000 + count * 6_000;
-
-// ─── Shared fragments ──────────────────────────────────────────────
-
-const DIFFICULTY_QUESTIONS: Record<Difficulty, string> = {
-  EASY: "EASY: answers are stated directly in one sentence; distractors are clearly wrong; plain wording.",
-  MEDIUM: "MEDIUM: mix direct and lightly paraphrased answers; distractors are plausible.",
-  HARD: "HARD: answers need paraphrase recognition or combining sentences; distractors are close and tempting but still provably wrong.",
-};
-
-const DIFFICULTY_CARDS: Record<Difficulty, string> = {
-  EASY: "EASY: pick common, high-frequency items a learner meets often.",
-  MEDIUM: "MEDIUM: pick useful items around the passage's own level.",
-  HARD: "HARD: pick less common, advanced or nuanced items above the passage's level.",
-};
-
-const FOCUS: Record<QuestionFocus, string> = {
-  MAIN_IDEA: "main idea and purpose of paragraphs or the whole passage",
-  DETAIL: "specific facts and details",
-  INFERENCE: "inference: what the text implies but does not state",
-  VOCABULARY: "meaning of a word or phrase in its context",
-};
-
-const FORMAT_RULES: Record<QuestionFormat, string> = {
-  MULTIPLE_CHOICE: "MULTIPLE_CHOICE: a question with exactly 4 options, one correct.",
-  TRUE_FALSE_NOT_GIVEN:
-    'TRUE_FALSE_NOT_GIVEN: a statement about the passage; options are exactly ["True", "False", "Not Given"]. Use "Not Given" only when the passage truly says nothing about it.',
-  FILL_BLANK:
-    "FILL_BLANK: a sentence taken or adapted from the passage with one key word replaced by ____; exactly 4 single-word or short-phrase options of the same part of speech, one correct.",
-};
-
-function levelLine(cefrLevel: CEFRLevel | null) {
-  // Without a chosen level a passage is written for B1-B2 readers.
-  return cefrLevel
-    ? `The passage is CEFR ${cefrLevel}; keep question language at or below that level.`
-    : "The passage is written for CEFR B1-B2 readers; keep question language at or below B2.";
-}
-
-// ─── Questions ─────────────────────────────────────────────────────
 
 export const questionsTask = defineAiTask({
   name: "artifact.question",
   model: MODEL,
   timeoutMs: ({ options }: ArtifactInput<QuestionGenerationOptions>) => timeoutFor(options.count),
   schema: ({ options }) => questionOutputSchemaFor(options),
-  instructions: ({ options, cefrLevel }) =>
+  instructions: ({ options }) =>
     [
-      "You are an expert English reading teacher writing comprehension questions for language learners.",
-      "Questions test understanding, not memory, and must be answerable from the passage alone.",
-      "Spread questions across different parts of the passage. Never repeat a question.",
-      "",
-      "Formats to use (distribute roughly evenly across these, in any order):",
-      ...options.formats.map((f) => `- ${FORMAT_RULES[f]}`),
-      "",
-      `Difficulty — ${DIFFICULTY_QUESTIONS[options.difficulty]}`,
-      options.focus.length
-        ? `Focus the questions on: ${options.focus.map((f) => FOCUS[f]).join("; ")}.`
-        : "Cover a balanced mix of main idea, detail and inference.",
-      options.explanationLanguage === "VI"
-        ? "Write every explanation in Vietnamese. Questions and options stay in English."
-        : "Write every explanation in English.",
-      levelLine(cefrLevel),
-    ]
-      .filter((line) => line !== null)
-      .join("\n"),
+      section("role", "You are an English reading teacher writing comprehension questions for language learners."),
+      section(
+        "rules",
+        "- Answering must require the passage. Someone who has not read it should not be able to pick the answer.",
+        "- Ask about points that matter to the passage, not incidental details.",
+        "- Exactly one option is correct. Every wrong option should tempt a reader who misread the passage, but the passage must rule it out.",
+        "- Keep the options of a question similar in length, detail and grammar.",
+        "- Do not repeat a question or let one question give away another's answer.",
+        "- Keep the language no harder than the passage.",
+      ),
+      section("difficulty", DIFFICULTY[options.difficulty]),
+      section("formats", "Spread the questions evenly across these formats:", ...options.formats.map((f) => FORMAT[f])),
+      section(
+        "source_text",
+        "Copy the one passage sentence that best supports the answer, exactly as written. For Not Given, return an empty string.",
+      ),
+      section(
+        "explanation",
+        `Write in ${options.explanationLanguage === "VI" ? "Vietnamese" : "English"}, 1-2 sentences. Say why the answer is right and why the most tempting wrong option is wrong. Refer to options by their content, never by letter or position.`,
+      ),
+      section(
+        "examples",
+        "These show the expected quality. Never reuse their content.",
+        "",
+        `Example passage: ${EXAMPLE_PASSAGE}`,
+        ...options.formats.map((f) => `\n${exampleFor(f, options.difficulty)}`),
+      ),
+    ].join("\n\n"),
   prompt: ({ passage, options }) =>
-    `Write exactly ${options.count} questions for this passage:\n\n${passage.slice(0, PASSAGE_CHAR_LIMIT)}`,
+    `<passage>\n${passage.slice(0, PASSAGE_CHAR_LIMIT)}\n</passage>\n\nBased on the passage above, write exactly ${options.count} questions.`,
 });
 
-/** Repairs what the model commonly gets wrong, then trims to the requested count. */
+/**
+ * Repairs what the model commonly gets wrong, trims to the requested count and
+ * shuffles the options: the model nearly always writes the correct one first.
+ */
 export function normalizeQuestions(
-  output: z.infer<typeof questionOutputSchema>,
+  output: { questions: z.infer<typeof questionShape>[] },
   options: QuestionGenerationOptions,
+  random = Math.random,
 ) {
   return output.questions
     .filter((q) => options.formats.includes(q.format))
@@ -139,41 +156,79 @@ export function normalizeQuestions(
       q.format === QuestionFormat.TRUE_FALSE_NOT_GIVEN ? { ...q, options: [...TRUE_FALSE_NOT_GIVEN_OPTIONS] } : q,
     )
     .filter((q) => q.options.length >= 2 && q.options.length <= 4 && q.correctIndex >= 0 && q.correctIndex < q.options.length)
-    .slice(0, options.count);
+    .slice(0, options.count)
+    .map((q) => {
+      if (q.format === QuestionFormat.TRUE_FALSE_NOT_GIVEN) return q;
+      const order = shuffle(q.options.map((_, index) => index), random);
+      return { ...q, options: order.map((index) => q.options[index]!), correctIndex: order.indexOf(q.correctIndex) };
+    });
 }
 
 // ─── Flashcards ────────────────────────────────────────────────────
 
-const CONTENT_TYPE: Record<FlashcardGenerationOptions["contentType"], string> = {
-  VOCABULARY: "single words from the passage worth learning. Front: the word in its base form.",
-  PHRASE: "multi-word phrases, collocations, phrasal verbs or idioms from the passage. Front: the phrase.",
-  CONCEPT: "key ideas, facts or terms the passage explains. Front: a short question or term.",
-};
+const flashcardOutputSchema = z.object({
+  cards: z.array(z.object({ front: z.string(), back: z.string(), example: z.string() })),
+});
 
-const BACK: Record<FlashcardGenerationOptions["back"], string> = {
-  VI_MEANING: "Back: the Vietnamese meaning as used in this passage, short (max ~12 words).",
-  EN_DEFINITION: "Back: a simple English definition or answer a learner can understand, short (max ~20 words).",
-};
+/** Cards about the passage's ideas; the others teach its words and carry an example. */
+const isIdeaDeck = (options: FlashcardGenerationOptions) => options.contentType === "CONCEPT";
 
 export const flashcardsTask = defineAiTask({
   name: "artifact.flashcard",
   model: MODEL,
   timeoutMs: ({ options }: ArtifactInput<FlashcardGenerationOptions>) => timeoutFor(options.count),
   schema: () => flashcardOutputSchema,
-  instructions: ({ options, cefrLevel }) =>
-    [
-      "You are an expert English teacher making flashcards for language learners.",
-      `Cards cover ${CONTENT_TYPE[options.contentType]}`,
-      BACK[options.back],
-      options.withExample
-        ? 'example: one natural English sentence using the front; prefer the sentence from the passage.'
-        : 'example: always an empty string "".',
-      `Difficulty — ${DIFFICULTY_CARDS[options.difficulty]}`,
-      "Every card is distinct; never repeat the same item.",
-      levelLine(cefrLevel),
-    ].join("\n"),
+  instructions: ({ options }) => {
+    const ideas = isIdeaDeck(options);
+    return [
+      section("role", "You are an English teacher making flashcards from a passage for language learners."),
+      section(
+        "rules",
+        "- Each card tests one thing. No lists.",
+        "- Every card is distinct.",
+        "- Skip names and details that matter only in this passage.",
+      ),
+      ideas
+        ? section(
+            "content",
+            "The most important ideas in the passage.",
+            "front: one short question in English.",
+            "back: one short answer supported by the passage.",
+            "example: an empty string.",
+          )
+        : section(
+            "content",
+            "Words and fixed expressions from the passage that are useful in other texts. Skip very basic words.",
+            'front: the base form, without placeholders such as "someone". Most fronts should be single words. Use a phrase only when a dictionary would list it as a collocation, phrasal verb or idiom, never a piece cut from a sentence. "stay the same" is a fixed expression; "opening until ten on weekdays" is not.',
+            "back: only the meaning used in this passage, matching its part of speech.",
+            "example: the passage sentence that contains the item, copied exactly.",
+          ),
+      section(
+        "back_language",
+        options.back === "VI_MEANING"
+          ? "Write the back in Vietnamese, at most 12 words."
+          : "Write the back in simple English, at most 20 words.",
+      ),
+      section(
+        "examples",
+        "These show which fronts and examples to choose. Never reuse their content.",
+        "",
+        `Example passage: ${EXAMPLE_PASSAGE}`,
+        "",
+        ideas
+          ? "front: Why might the library lose its extra staff after June?"
+          : lines(
+              "front: grant",
+              "example: Last year it began opening until ten on weekdays, and a grant paid for two extra staff.",
+              "",
+              "front: stay the same",
+              "example: Visits by students doubled, but visits by older readers stayed the same.",
+            ),
+      ),
+    ].join("\n\n");
+  },
   prompt: ({ passage, options }) =>
-    `Make exactly ${options.count} flashcards from this passage:\n\n${passage.slice(0, PASSAGE_CHAR_LIMIT)}`,
+    `<passage>\n${passage.slice(0, PASSAGE_CHAR_LIMIT)}\n</passage>\n\nBased on the passage above, make exactly ${options.count} flashcards.`,
 });
 
 export function normalizeFlashcards(
@@ -188,6 +243,6 @@ export function normalizeFlashcards(
       seen.add(key);
       return true;
     })
-    .map((c) => ({ front: c.front, back: c.back, example: options.withExample && c.example.trim() ? c.example : null }))
+    .map((c) => ({ front: c.front, back: c.back, example: isIdeaDeck(options) ? null : c.example.trim() || null }))
     .slice(0, options.count);
 }

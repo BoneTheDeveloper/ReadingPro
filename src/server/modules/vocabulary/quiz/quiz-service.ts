@@ -1,5 +1,6 @@
 import { start } from "workflow/api";
 import { AppError } from "@/server/lib/errors";
+import { shuffle } from "@/server/lib/shuffle";
 import { failStaleAiJobs, launchAiJob } from "@/server/modules/ai-job";
 import { consumeQuota, getUserTier, refundQuota } from "@/server/modules/subscription";
 import {
@@ -18,7 +19,7 @@ import { startOfDayInTimeZone } from "../fsrs-scheduler";
 import { applyRating } from "../review/review-service";
 import { loadStudyUser } from "../review/study-day";
 import { findSetForUser } from "../sets/vocabulary-set-repository";
-import { assignTypes, shuffle } from "./quiz-tasks";
+import { assignTypes } from "./quiz-tasks";
 import {
   findQuizForUser,
   finishQuiz,

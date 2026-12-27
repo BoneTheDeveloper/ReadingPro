@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/client/components/ui/dropdown-menu";
-import type { PassageListItem } from "@/shared/passage/schema";
+import { cefrBand, type PassageListItem } from "@/shared/passage/schema";
 import { ProcessingStatus, type SourceType } from "@/shared/enums";
 
 const SOURCE_TYPE_VISUAL: Record<SourceType, { icon: LucideIcon; color: string }> = {
@@ -35,10 +35,10 @@ function formatDate(createdAt: Date): string {
   return createdAt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-/** "Mục tiêu: B1 · 420 từ · 24/11/2026"; without a chosen level that part is left out. */
+/** "B1–B2 · 420 từ · 24/11/2026"; without a rated level that part is left out. */
 function metaLine(item: PassageListItem): string {
   return [
-    item.cefrLevel && `Mục tiêu: ${item.cefrLevel}`,
+    item.cefrLevel && cefrBand(item.cefrLevel),
     `${item.wordCount.toLocaleString("vi-VN")} từ`,
     formatDate(new Date(item.createdAt)),
   ]

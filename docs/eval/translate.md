@@ -2,8 +2,7 @@
 
 The app translates a word into Vietnamese as used in its sentence, and gives its base form and part of speech.
 
-- **What runs:** the JSON files in `evals/translate/cases/`. Evals do not read this page, so changes approved here must be copied to the JSON.
-- **How to review:** tick `[x]` in the list at the end of the page, or write the change you want next to the case name.
+- **What runs:** the JSON files in `evals/suites/translate/cases/`. Evals do not read this page, so a change here must also be made in the JSON.
 
 ## How cases are scored
 
@@ -29,20 +28,4 @@ The app translates a word into Vietnamese as used in its sentence, and gives its
 | run-manage | runs | My uncle runs a small bakery. | điều hành, quản lý, kinh doanh | run | VERB |
 | running-verb | running | She is running to catch the bus. | chạy | run | VERB |
 
-## Approval
-
-- [ ] although-conjunction
-- [ ] bank-money
-- [ ] bank-river
-- [ ] book-verb
-- [ ] children-noun. **Check:** changed: "con" was removed because it also accepted wrong translations such as "con vật" (animal).
-- [ ] decision-noun
-- [ ] despite-preposition
-- [ ] fine-noun
-- [ ] happier-adjective
-- [ ] light-adjective
-- [ ] light-verb
-- [ ] looked-verb
-- [ ] quickly-adverb
-- [ ] run-manage
-- [ ] running-verb
+`children-noun` does not accept "con", because that would also accept wrong translations such as "con vật" (animal).

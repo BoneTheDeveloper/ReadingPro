@@ -19,12 +19,9 @@ const badgeVariants = cva(
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
 
-        cefrA1: "bg-cefr-a1 text-cefr-a1-text",
-        cefrA2: "bg-cefr-a2 text-cefr-a2-text",
-        cefrB1: "bg-cefr-b1 text-cefr-b1-text",
-        cefrB2: "bg-cefr-b2 text-cefr-b2-text",
-        cefrC1: "bg-cefr-c1 text-cefr-c1-text",
-        cefrC2: "bg-cefr-c2 text-cefr-c2-text",
+        cefrA: "bg-cefr-a text-cefr-a-text",
+        cefrB: "bg-cefr-b text-cefr-b-text",
+        cefrC: "bg-cefr-c text-cefr-c-text",
 
         statusNew: "bg-status-new-bg text-status-new-text",
         statusLearning: "bg-status-learning-bg text-status-learning-text",
