@@ -34,25 +34,25 @@ const features = [
     icon: FileText,
     color: "text-coral-text bg-coral-soft",
     title: "Tạo bài đọc",
-    description: "Từ bài báo, PDF, file .txt hoặc YouTube.",
+    description: "Chuyển nhiều định dạng thành bài đọc hoàn chỉnh.",
   },
   {
     icon: Lightbulb,
     color: "text-amber-text bg-amber-soft",
     title: "Dịch theo ngữ cảnh",
-    description: "Nghĩa của từ trong câu đang đọc, có ở gói Pro.",
+    description: "Hiểu đúng nghĩa của từ trong từng câu.",
   },
   {
     icon: Brain,
     color: "text-indigo bg-indigo-soft",
     title: "Câu hỏi và flashcard",
-    description: "Sinh từ chính bài đọc của bạn.",
+    description: "Rèn luyện khả năng đọc hiểu với câu hỏi và flashcard được tạo từ chính bài đọc.",
   },
   {
     icon: CalendarClock,
     color: "text-success bg-success-soft",
     title: "Ôn tập từ vựng",
-    description: "Mỗi từ có lịch ôn riêng.",
+    description: "Ghi nhớ từ vựng lâu dài với lịch ôn được cá nhân hóa cho từng từ.",
   },
 ];
 
