@@ -1,8 +1,10 @@
 import { passageGenerationOptionsSchema, type PassageGenerationOptions } from "@/shared/passage/schema";
+import type { CEFRLevel } from "@/shared/enums";
 import { AppError } from "@/server/lib/errors";
+import { log } from "@/server/lib/logger";
 import { runAiTask, type AiCallOptions } from "@/server/modules/ai-job";
 import { completePassageProcessing } from "../passage-repository";
-import { passageContentTask } from "./passage-tasks";
+import { passageContentTask, passageLevelTask, type PassageContentInput } from "./passage-tasks";
 import { splitTitle, titleFromContent } from "./text";
 
 /**
@@ -13,11 +15,21 @@ import { splitTitle, titleFromContent } from "./text";
 export async function generatePassageContent(
   source: string,
   options: PassageGenerationOptions,
-  call?: AiCallOptions,
+  call?: AiCallOptions<PassageContentInput>,
 ): Promise<{ title: string | null; content: string }> {
   const passage = splitTitle(await runAiTask(passageContentTask, { source, options }, call));
   if (!passage.content) throw new Error("generation returned empty passage");
   return passage;
+}
+
+/** The passage's CEFR level, or null when it could not be rated: a passage is worth keeping without one. */
+async function ratePassageLevel(content: string, jobId?: string): Promise<CEFRLevel | null> {
+  try {
+    return (await runAiTask(passageLevelTask, content, { jobId })).level;
+  } catch (error) {
+    log.warn({ err: error, jobId }, "could not rate the passage level");
+    return null;
+  }
 }
 
 export async function runPassageProcessing(args: {
@@ -36,8 +48,7 @@ export async function runPassageProcessing(args: {
     passageId: args.passageId,
     content,
     title: title || args.userTitle || titleFromContent(content),
-    // The level the learner asked for. A model's guess is too unreliable to show as one.
-    cefrLevel: options.targetLevel !== "AUTO" ? options.targetLevel : null,
+    cefrLevel: await ratePassageLevel(content, args.jobId),
   });
   // Deleted while processing: fail the step so the workflow does not report success.
   if (!passage) {

@@ -33,3 +33,5 @@
 
 # Eval run reports
 /evals/.evalite.db*
+/evals/.harness-cache/
+/evals/human/

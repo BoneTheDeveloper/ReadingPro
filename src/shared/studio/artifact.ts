@@ -46,14 +46,17 @@ export type QuestionProgress = z.infer<typeof questionProgressSchema>;
 const flashcardItemSchema = z.object({
   front: z.string(),
   back: z.string(),
-  /** An example sentence, when the deck was generated with examples. */
+  /** The passage sentence that uses the word; idea cards have none. */
   example: z.string().nullish(),
 });
 
 export const flashcardContentSchema = z.object({
   cards: z.array(flashcardItemSchema).min(1).max(20),
-  /** The options the deck was generated with; absent on decks made before options existed. */
-  settings: flashcardGenerationOptionsSchema.nullish(),
+  /**
+   * The options the deck was generated with; absent on decks made before options
+   * existed, and dropped when it names a content type that no longer exists.
+   */
+  settings: flashcardGenerationOptionsSchema.nullish().catch(null),
 });
 
 export type FlashcardContent = z.infer<typeof flashcardContentSchema>;
@@ -82,7 +85,7 @@ const artifactCommon = {
 const listSummary = {
   /** Questions or cards in the set; null until generated. */
   itemCount: z.number().int().nullable().default(null),
-  /** Null until generated, and on sets made before options existed. */
+  /** Null until generated, on flashcards, and on sets made before options existed. */
   difficulty: z.enum(Difficulty).nullable().default(null),
 } as const;
 

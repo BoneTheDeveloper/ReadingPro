@@ -48,14 +48,13 @@ describe("resolveAiTask", () => {
     });
   });
 
-  it("replaces the model and temperature, and replaces or edits the instructions", () => {
-    expect(resolveAiTask(task, "run", { model: "other/model", temperature: 0, instructions: "New." })).toEqual({
+  it("replaces the model, the temperature and the instructions", () => {
+    const instructions = (word: string) => `Define ${word}.`;
+    expect(resolveAiTask(task, "run", { model: "other/model", temperature: 0, instructions })).toEqual({
       model: "other/model",
       temperature: 0,
-      instructions: "New.",
+      instructions: "Define run.",
     });
-    const edited = resolveAiTask(task, "run", { instructions: (current) => `${current} Be brief.` });
-    expect(edited.instructions).toBe("Explain run. Be brief.");
   });
 });
 
@@ -92,11 +91,11 @@ describe("runAiTask", () => {
     const name = newName();
 
     await runAiTask(defineAiTask({ name, ...settings }), "run", {
-      overrides: { model: "other/model", instructions: (current) => `${current} Be brief.`, wrapModel },
+      overrides: { model: "other/model", instructions: (word) => `Define ${word}.`, wrapModel },
     });
 
     expect(wrapModel).toHaveBeenCalledWith("other/model", name);
-    expect(generate.mock.calls[0]![0]).toMatchObject({ instructions: "Explain run. Be brief.", prompt: "run" });
+    expect(generate.mock.calls[0]![0]).toMatchObject({ instructions: "Define run.", prompt: "run" });
     expect(generate.mock.calls[0]![0].model).toBe(wrapped);
     expect(await calls(name)).toEqual([]);
   });

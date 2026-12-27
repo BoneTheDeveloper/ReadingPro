@@ -1,0 +1,9 @@
+{
+  "id": "ferry-words-en",
+  "note": "Ten words with English definitions.",
+  "passage": "ferry",
+  "options": {
+    "count": 10,
+    "back": "EN_DEFINITION"
+  }
+}

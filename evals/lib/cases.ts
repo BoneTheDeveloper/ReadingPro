@@ -7,6 +7,11 @@ import { z } from "zod";
 
 export const caseId = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "kebab-case id");
 
+/** A passage several cases share: the name of a file in evals/fixtures/passages/. */
+export const sharedPassage = z
+  .string()
+  .transform((name) => readFileSync(new URL(`../fixtures/passages/${name}.txt`, import.meta.url), "utf8").trim());
+
 /** Reads and validates every case in `dir`; any invalid file fails the whole load. */
 export function loadCases<T extends z.ZodType<{ id: string }>>(dir: URL, schema: T): z.infer<T>[] {
   const path = fileURLToPath(dir);

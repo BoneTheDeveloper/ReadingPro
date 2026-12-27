@@ -1,0 +1,12 @@
+{
+  "id": "sleep-fill-blank-vi",
+  "note": "Fill the blank with Vietnamese explanations.",
+  "passage": "sleep",
+  "options": {
+    "count": 3,
+    "formats": [
+      "FILL_BLANK"
+    ],
+    "explanationLanguage": "VI"
+  }
+}

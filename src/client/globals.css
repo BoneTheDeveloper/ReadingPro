@@ -48,18 +48,12 @@
     --color-success-soft: var(--success-soft);
     --color-danger: var(--danger);
     --color-danger-soft: var(--danger-soft);
-    --color-cefr-a1: var(--cefr-a1);
-    --color-cefr-a2: var(--cefr-a2);
-    --color-cefr-b1: var(--cefr-b1);
-    --color-cefr-b2: var(--cefr-b2);
-    --color-cefr-c1: var(--cefr-c1);
-    --color-cefr-c2: var(--cefr-c2);
-    --color-cefr-a1-text: var(--cefr-a1-text);
-    --color-cefr-a2-text: var(--cefr-a2-text);
-    --color-cefr-b1-text: var(--cefr-b1-text);
-    --color-cefr-b2-text: var(--cefr-b2-text);
-    --color-cefr-c1-text: var(--cefr-c1-text);
-    --color-cefr-c2-text: var(--cefr-c2-text);
+    --color-cefr-a: var(--cefr-a);
+    --color-cefr-b: var(--cefr-b);
+    --color-cefr-c: var(--cefr-c);
+    --color-cefr-a-text: var(--cefr-a-text);
+    --color-cefr-b-text: var(--cefr-b-text);
+    --color-cefr-c-text: var(--cefr-c-text);
     /* Brand & accent extras (new system) */
     --color-coral: var(--coral);
     --color-coral-hover: var(--coral-hover);
@@ -211,18 +205,12 @@
     --status-known-dot: #15803D;
 
     /* CEFR — semantic difficulty scale: A=green → B=amber → C=red */
-    --cefr-a1: #DCFCE7;
-    --cefr-a2: #BBF7D0;
-    --cefr-b1: #FEF3C7;
-    --cefr-b2: #FDE68A;
-    --cefr-c1: #FEE2E2;
-    --cefr-c2: #FECACA;
-    --cefr-a1-text: #166534;
-    --cefr-a2-text: #14532D;
-    --cefr-b1-text: #92400E;
-    --cefr-b2-text: #78350F;
-    --cefr-c1-text: #991B1B;
-    --cefr-c2-text: #7F1D1D;
+    --cefr-a: #DCFCE7;
+    --cefr-b: #FEF3C7;
+    --cefr-c: #FEE2E2;
+    --cefr-a-text: #166534;
+    --cefr-b-text: #92400E;
+    --cefr-c-text: #991B1B;
 
     /* Depth shadows (button shadows are tinted to the button color) */
     --shadow-card: 0 1px 2px rgba(13, 31, 28, 0.06), 0 4px 12px rgba(13, 31, 28, 0.05);
@@ -324,18 +312,12 @@
     --status-known-text: #86EFAC;
     --status-known-dot: #4ADE80;
 
-    --cefr-a1: #11301F;
-    --cefr-a2: #11301F;
-    --cefr-b1: #3A2A0C;
-    --cefr-b2: #3A2A0C;
-    --cefr-c1: #3B1518;
-    --cefr-c2: #3B1518;
-    --cefr-a1-text: #86EFAC;
-    --cefr-a2-text: #86EFAC;
-    --cefr-b1-text: #FCD34D;
-    --cefr-b2-text: #FCD34D;
-    --cefr-c1-text: #FCA5A5;
-    --cefr-c2-text: #FCA5A5;
+    --cefr-a: #11301F;
+    --cefr-b: #3A2A0C;
+    --cefr-c: #3B1518;
+    --cefr-a-text: #86EFAC;
+    --cefr-b-text: #FCD34D;
+    --cefr-c-text: #FCA5A5;
 
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.25);
     --shadow-raised: 0 4px 12px rgba(0, 0, 0, 0.35);

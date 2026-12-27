@@ -80,12 +80,14 @@ Scenario: Video has no usable transcript
   Refinement is best-effort: if it fails, the import still succeeds with the
   mechanically cleaned text, and a rewrite that drifts too far from its source is
   discarded rather than stored.
-- The import screen offers rewrite options before the source is chosen: target CEFR level
-  (default B1–B2, or A2–C1), tone, target length in words (150 up to the plan's ceiling) and
-  fidelity to the source (close by default, or free rewrite).
+- The import screen offers rewrite options before the source is chosen: tone and target
+  length in words (150 up to the plan's ceiling). Schema: `passageGenerationOptionsSchema`
+  in `src/shared/passage/schema.ts`.
+- The rewrite always stays close to the source and about as difficult.
+- After writing a passage, a second AI call rates its CEFR level. The badge shows a band
+  (A1–A2, B1–B2 or C1–C2), because the rating is not exact enough for one level. When the
+  rating fails, the passage is saved without a badge. Passages made before this change show
+  the band of the level the learner had asked for.
 - Every source must be 50 words up to the plan's maximum (Free 3,000, Pro 12,000 words).
   The server checks this before spending quota; the client checks it first for a precise
   message. Limits live in `PLAN_PASSAGE_LIMITS` in `src/shared/plan/plans.ts`.
-  A chosen level becomes the passage's stored CEFR level and is shown as its target. The
-  default stores no level. Schema:
-  `passageGenerationOptionsSchema` in `src/shared/passage/schema.ts`.

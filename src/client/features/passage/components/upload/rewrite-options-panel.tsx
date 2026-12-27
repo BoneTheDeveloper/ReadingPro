@@ -6,8 +6,6 @@ import { optionsFrom } from "@/client/lib/options-from";
 import { useIsPro } from "@/client/features/subscription";
 import { MIN_TARGET_WORDS, PLAN_PASSAGE_LIMITS, TARGET_WORDS_STEP } from "@/shared/plan/plans";
 import {
-  PASSAGE_FIDELITY_LABEL,
-  PASSAGE_TARGET_LEVEL_LABEL,
   PASSAGE_TONE_LABEL,
   type PassageGenerationOptions,
 } from "@/shared/passage/schema";
@@ -31,16 +29,10 @@ export function RewriteOptionsPanel({ value, onChange }: RewriteOptionsPanelProp
         <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="space-y-4 border-t border-border px-3.5 py-4">
-        <OptionField label="Trình độ CEFR">
-          <SingleChoice options={optionsFrom(PASSAGE_TARGET_LEVEL_LABEL)} value={value.targetLevel} onChange={set("targetLevel")} />
-        </OptionField>
         <OptionField label="Giọng văn">
           <SingleChoice options={optionsFrom(PASSAGE_TONE_LABEL)} value={value.tone} onChange={set("tone")} />
         </OptionField>
         <LengthSlider value={value.targetWords} onChange={set("targetWords")} />
-        <OptionField label="Cách viết lại">
-          <SingleChoice options={optionsFrom(PASSAGE_FIDELITY_LABEL)} value={value.fidelity} onChange={set("fidelity")} />
-        </OptionField>
       </div>
     </details>
   );

@@ -1,0 +1,8 @@
+{
+  "id": "bees-words-vi",
+  "note": "Default options: words with Vietnamese meanings.",
+  "passage": "honey",
+  "options": {
+    "count": 5
+  }
+}

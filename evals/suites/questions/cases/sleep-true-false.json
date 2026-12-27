@@ -1,0 +1,11 @@
+{
+  "id": "sleep-true-false",
+  "note": "True / False / Not Given only.",
+  "passage": "sleep",
+  "options": {
+    "count": 5,
+    "formats": [
+      "TRUE_FALSE_NOT_GIVEN"
+    ]
+  }
+}

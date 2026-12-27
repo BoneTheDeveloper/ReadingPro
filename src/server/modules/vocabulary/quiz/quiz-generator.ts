@@ -4,7 +4,7 @@ import { findQuizWords, finishQuiz } from "./quiz-repository";
 import { normalizeQuiz, quizTask, type QuizWord } from "./quiz-tasks";
 
 /** Writes the questions, without touching the database, so evals can call it directly. */
-export async function generateQuizQuestions(words: QuizWord[], options?: AiCallOptions) {
+export async function generateQuizQuestions(words: QuizWord[], options?: AiCallOptions<QuizWord[]>) {
   return normalizeQuiz(await runAiTask(quizTask, words, options), words);
 }
 

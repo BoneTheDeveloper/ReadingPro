@@ -31,20 +31,12 @@ export const passageListSchema = z.array(passageListItemSchema);
 export type Passage = z.infer<typeof passageSchema>;
 export type PassageListItem = z.infer<typeof passageListItemSchema>;
 
-// ── Rewrite options ───────────────────────────────────────────────────────────
-// How the AI rewrites the source into a reading passage. The defaults match the
-// original fixed prompt (B1–B2, neutral, ~400 words) except fidelity, which
-// stays close to the source by default.
+/** The band shown to learners, such as "B1–B2": a model's grade is not exact enough for one level. */
+export const cefrBand = (level: CEFRLevel) => `${level[0]}1–${level[0]}2`;
 
-export const PassageTargetLevel = { AUTO: "AUTO", A2: "A2", B1: "B1", B2: "B2", C1: "C1" } as const;
-export type PassageTargetLevel = (typeof PassageTargetLevel)[keyof typeof PassageTargetLevel];
-export const PASSAGE_TARGET_LEVEL_LABEL: Record<PassageTargetLevel, string> = {
-  AUTO: "Mặc định (B1-B2)",
-  A2: "A2",
-  B1: "B1",
-  B2: "B2",
-  C1: "C1",
-};
+// ── Rewrite options ───────────────────────────────────────────────────────────
+// How the AI rewrites the source into a reading passage. It always stays close to
+// the source and about as difficult; the learner chooses the tone and the length.
 
 export const PassageTone = {
   NEUTRAL: "NEUTRAL",
@@ -62,15 +54,7 @@ export const PASSAGE_TONE_LABEL: Record<PassageTone, string> = {
   JOURNALISTIC: "Báo chí",
 };
 
-export const PassageFidelity = { CLOSE: "CLOSE", FREE: "FREE" } as const;
-export type PassageFidelity = (typeof PassageFidelity)[keyof typeof PassageFidelity];
-export const PASSAGE_FIDELITY_LABEL: Record<PassageFidelity, string> = {
-  CLOSE: "Bám sát bản gốc",
-  FREE: "Viết lại tự do",
-};
-
 export const passageGenerationOptionsSchema = z.object({
-  targetLevel: z.enum(PassageTargetLevel).default(PassageTargetLevel.AUTO),
   tone: z.enum(PassageTone).default(PassageTone.NEUTRAL),
   /** Target length of the rewritten passage; the server clamps it to the tier's maximum. */
   targetWords: z
@@ -79,7 +63,6 @@ export const passageGenerationOptionsSchema = z.object({
     .min(MIN_TARGET_WORDS)
     .max(PLAN_PASSAGE_LIMITS.PRO.maxTargetWords)
     .default(DEFAULT_TARGET_WORDS),
-  fidelity: z.enum(PassageFidelity).default(PassageFidelity.CLOSE),
 });
 export type PassageGenerationOptions = z.infer<typeof passageGenerationOptionsSchema>;
 

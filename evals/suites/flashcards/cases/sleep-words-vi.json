@@ -1,0 +1,8 @@
+{
+  "id": "sleep-words-vi",
+  "note": "Ten words with Vietnamese meanings.",
+  "passage": "sleep",
+  "options": {
+    "count": 10
+  }
+}

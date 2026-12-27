@@ -1,0 +1,13 @@
+{
+  "id": "canal-mixed-15",
+  "note": "The largest set the app offers, from a long passage, in all three formats.",
+  "passage": "canal",
+  "options": {
+    "count": 15,
+    "formats": [
+      "MULTIPLE_CHOICE",
+      "TRUE_FALSE_NOT_GIVEN",
+      "FILL_BLANK"
+    ]
+  }
+}

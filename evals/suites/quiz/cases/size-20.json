@@ -1,0 +1,126 @@
+{
+  "id": "size-20",
+  "note": "The largest size the app offers.",
+  "words": [
+    {
+      "term": "borrow",
+      "translation": "mượn",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "deadline",
+      "translation": "hạn chót",
+      "partofSpeech": "NOUN",
+      "contextSentence": "The deadline for the report is Friday."
+    },
+    {
+      "term": "curious",
+      "translation": "tò mò",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": null
+    },
+    {
+      "term": "carefully",
+      "translation": "cẩn thận",
+      "partofSpeech": "ADVERB",
+      "contextSentence": null
+    },
+    {
+      "term": "neighbor",
+      "translation": "hàng xóm",
+      "partofSpeech": "NOUN",
+      "contextSentence": "Our neighbor waters the plants when we travel."
+    },
+    {
+      "term": "improve",
+      "translation": "cải thiện",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "crowded",
+      "translation": "đông đúc",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": "The bus was so crowded that we had to stand."
+    },
+    {
+      "term": "give up",
+      "translation": "từ bỏ",
+      "partofSpeech": "OTHER",
+      "contextSentence": null
+    },
+    {
+      "term": "evidence",
+      "translation": "bằng chứng",
+      "partofSpeech": "NOUN",
+      "contextSentence": null
+    },
+    {
+      "term": "rarely",
+      "translation": "hiếm khi",
+      "partofSpeech": "ADVERB",
+      "contextSentence": "She rarely eats breakfast at home."
+    },
+    {
+      "term": "repair",
+      "translation": "sửa chữa",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    },
+    {
+      "term": "journey",
+      "translation": "chuyến đi",
+      "partofSpeech": "NOUN",
+      "contextSentence": "The journey across the desert took nine days."
+    },
+    {
+      "term": "honest",
+      "translation": "trung thực",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": null
+    },
+    {
+      "term": "avoid",
+      "translation": "tránh",
+      "partofSpeech": "VERB",
+      "contextSentence": "Drivers avoid the bridge in heavy rain."
+    },
+    {
+      "term": "ingredient",
+      "translation": "nguyên liệu",
+      "partofSpeech": "NOUN",
+      "contextSentence": null
+    },
+    {
+      "term": "suddenly",
+      "translation": "đột nhiên",
+      "partofSpeech": "ADVERB",
+      "contextSentence": null
+    },
+    {
+      "term": "damage",
+      "translation": "thiệt hại",
+      "partofSpeech": "NOUN",
+      "contextSentence": "The storm caused serious damage to the roof."
+    },
+    {
+      "term": "depend on",
+      "translation": "phụ thuộc vào",
+      "partofSpeech": "OTHER",
+      "contextSentence": "Many farmers depend on the river for water."
+    },
+    {
+      "term": "generous",
+      "translation": "hào phóng",
+      "partofSpeech": "ADJECTIVE",
+      "contextSentence": null
+    },
+    {
+      "term": "announce",
+      "translation": "thông báo",
+      "partofSpeech": "VERB",
+      "contextSentence": null
+    }
+  ]
+}

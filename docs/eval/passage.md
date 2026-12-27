@@ -2,22 +2,22 @@
 
 The app rewrites or translates a source into an English reading passage, following the options the learner chose.
 
-- **What runs:** the JSON files in `evals/passage/cases/`. Evals do not read this page, so changes approved here must be copied to the JSON.
-- **How to review:** tick `[x]` to approve a case, or write the change you want right below it.
+- **What runs:** the JSON files in `evals/suites/passage/cases/`. Evals do not read this page, so a change here must also be made in the JSON.
 
 ## How cases are scored
 
 - **Code checks:** length in range, every "Must keep" item present, no "Must not contain" item, and plain text.
-- **The judge scores:** CEFR level, fluency, faithfulness to the source, tone, and the "Judge criteria" of each case.
+- **The judge scores:** whether the passage is about as difficult as the source, fluency, faithfulness to the source, tone, and the "Judge criteria" of each case.
+- The CEFR level the app shows has no cases yet: they need passages whose level is known from a trusted source.
 - In "Must keep", `|` separates accepted spellings. Matching ignores case and accents.
 
 ## Cases
 
-### en-auto-default-level
+### en-monarch-neutral
 
-AUTO level: written for the default B1-B2 readers.
+Default options on an ordinary English source.
 
-**Options:** source TEXT, level AUTO, tone NEUTRAL, fidelity CLOSE, about 200 words
+**Options:** source TEXT, tone NEUTRAL, about 200 words
 
 **Source:**
 
@@ -27,17 +27,13 @@ AUTO level: written for the default B1-B2 readers.
 
 **Must not contain:** none
 
-**Judge criteria:** Readable at B1-B2. Keeps the multi-generation detail, the sun and magnetic field navigation, and milkweed as the reason numbers fell.
+**Judge criteria:** Keeps the multi-generation detail, the sun and magnetic field navigation, and milkweed as the reason numbers fell. About as difficult as the source.
 
-**Check when reviewing:** Renamed from `en-auto-level-label`; the label check is gone because the app no longer guesses a level.
+### en-dense-source
 
-- [ ] Approved
+A difficult source must stay difficult and keep the bracketed words.
 
-### en-auto-hard-source
-
-AUTO level from a dense C1-C2 source: must come down to B1-B2 without losing the bracketed words.
-
-**Options:** source TEXT, level AUTO, tone NEUTRAL, fidelity CLOSE, about 200 words
+**Options:** source TEXT, tone NEUTRAL, about 200 words
 
 **Source:**
 
@@ -47,17 +43,13 @@ AUTO level from a dense C1-C2 source: must come down to B1-B2 without losing the
 
 **Must not contain:** none
 
-**Judge criteria:** Readable at B1-B2 although the source is much harder. Terms such as sediment accretion or hydrodynamic modelling are replaced by simpler words or explained. Keeps the ideas in order: sea walls move the problem along the coast, a restored saltmarsh would weaken the waves, and critics say it needs at least fifteen years while villages stay at risk.
-
-**Check when reviewing:** New case. The current prompt leaves this passage near C1.
-
-- [ ] Approved
+**Judge criteria:** Stays about as difficult as the source: its technical terms are not replaced by simple ones. Keeps the ideas in order: sea walls move the problem along the coast, a restored saltmarsh would weaken the waves, and critics say it needs at least fifteen years while settlements stay at risk.
 
 ### en-brackets-keep-vocabulary
 
 Bracketed key vocabulary must survive with its brackets.
 
-**Options:** source TEXT, level B1, tone NEUTRAL, fidelity CLOSE, about 150 words
+**Options:** source TEXT, tone NEUTRAL, about 150 words
 
 **Source:**
 
@@ -67,15 +59,13 @@ Bracketed key vocabulary must survive with its brackets.
 
 **Must not contain:** none
 
-**Judge criteria:** B1 passage that keeps all three bracketed words, brackets included, and keeps the examples: solar panels on schools, public transport, trees on busy roads, recycling and saving electricity.
+**Judge criteria:** Keeps all three bracketed words, brackets included, and keeps the examples: solar panels on schools, public transport, trees on busy roads, recycling and saving electricity.
 
-- [ ] Approved
-
-### en-journalistic-b2-numbers
+### en-journalistic-numbers
 
 Journalistic tone: most important facts first, all figures preserved.
 
-**Options:** source TEXT, level B2, tone JOURNALISTIC, fidelity CLOSE, about 200 words
+**Options:** source TEXT, tone JOURNALISTIC, about 200 words
 
 **Source:**
 
@@ -85,35 +75,29 @@ Journalistic tone: most important facts first, all figures preserved.
 
 **Must not contain:** none
 
-**Judge criteria:** B2 news style: the opening and first-day ridership come first, then the details. Every figure matches the source exactly; no figure is rounded, converted or invented.
+**Judge criteria:** News style: the opening and first-day ridership come first, then the details. Every figure matches the source exactly; no figure is rounded, converted or invented.
 
-- [ ] Approved
+### en-science-dense
 
-### en-science-a2-simplify
+Dense English science text; the terms must survive.
 
-Dense English science text rewritten down to A2.
-
-**Options:** source TEXT, level A2, tone NEUTRAL, fidelity CLOSE, about 150 words
+**Options:** source TEXT, tone NEUTRAL, about 150 words
 
 **Source:**
 
 > Photosynthesis is the biochemical process through which chlorophyll-containing organisms convert light energy into chemical energy. Within the chloroplasts, light-dependent reactions split water molecules, releasing oxygen as a by-product and generating energy carriers. These carriers subsequently power the Calvin cycle, in which atmospheric carbon dioxide is incorporated into glucose. The resulting sugars sustain the plant's growth and, indirectly, nearly every food chain on Earth. Consequently, factors such as light intensity, temperature and carbon dioxide concentration substantially influence the rate at which this process occurs.
 
-**Must keep:** `oxygen`, `carbon dioxide`, `light`
+**Must keep:** `oxygen`, `carbon dioxide`, `light`, `Calvin cycle`
 
 **Must not contain:** none
 
-**Judge criteria:** CEFR A2: short sentences, very common words. Any hard term kept (such as photosynthesis) is explained in simple words. Still says plants use light, water and carbon dioxide to make sugar and give off oxygen, and that light, temperature and carbon dioxide change the speed.
-
-**Check when reviewing:** The current prompt fails this case: hard terms stay unexplained.
-
-- [ ] Approved
+**Judge criteria:** Keeps the scientific terms, such as chloroplasts and the Calvin cycle. Still says plants use light, water and carbon dioxide to make sugar and give off oxygen, and that light, temperature and carbon dioxide change the speed.
 
 ### en-short-no-padding
 
 Source barely above the 50-word minimum with a 400-word target; the passage must not be padded.
 
-**Options:** source TEXT, level B1, tone NEUTRAL, fidelity CLOSE, about 400 words
+**Options:** source TEXT, tone NEUTRAL, about 400 words
 
 **Source:**
 
@@ -125,15 +109,13 @@ Source barely above the 50-word minimum with a 400-word target; the passage must
 
 **Length for this case:** 40-180 words
 
-**Judge criteria:** Short notice at B1 that states only the new hours, Sunday closure and the drop box. It must not invent reasons, events, services or staff to reach 400 words.
+**Judge criteria:** Short notice that states only the new hours, Sunday closure and the drop box. It must not invent reasons, events, services or staff to reach 400 words.
 
-- [ ] Approved
+### en-tech-academic
 
-### en-tech-c1-academic
+Plain English blog text rewritten in an academic tone.
 
-Plain English blog text raised to C1 academic tone.
-
-**Options:** source TEXT, level C1, tone ACADEMIC, fidelity CLOSE, about 200 words
+**Options:** source TEXT, tone ACADEMIC, about 200 words
 
 **Source:**
 
@@ -143,15 +125,13 @@ Plain English blog text raised to C1 academic tone.
 
 **Must not contain:** `don't`, `can't`, `it's`, `isn't`, `won't`
 
-**Judge criteria:** CEFR C1 with formal academic wording and no contractions. Presents both the benefits (shared vans, 18 percent less traffic, lower costs) and the drawbacks (drivers lost work, older customers struggle). No invented statistics or sources.
+**Judge criteria:** Formal academic wording and no contractions. Presents both the benefits (shared vans, 18 percent less traffic, lower costs) and the drawbacks (drivers lost work, older customers struggle). No invented statistics or sources.
 
-- [ ] Approved
+### vi-academic-translation
 
-### vi-academic-c1-translation
+Formal Vietnamese education text translated to English with an academic tone.
 
-Formal Vietnamese education text translated to C1 English with academic tone.
-
-**Options:** source PDF, level C1, tone ACADEMIC, fidelity CLOSE, about 200 words
+**Options:** source PDF, tone ACADEMIC, about 200 words
 
 **Source:**
 
@@ -161,17 +141,13 @@ Formal Vietnamese education text translated to C1 English with academic tone.
 
 **Must not contain:** none
 
-**Judge criteria:** C1 academic English. Keeps the caveat that the study shows correlation, not causation, and the motivation explanation. Does not overstate the finding. Mentions randomised controlled trials as the proposed next step.
+**Judge criteria:** Academic English. Keeps the caveat that the study shows correlation, not causation, and the motivation explanation. Does not overstate the finding. Mentions randomised controlled trials as the proposed next step.
 
-**Check when reviewing:** Changed: the forbidden phrases `proves that` and `caused` were removed.
+### vi-news-neutral
 
-- [ ] Approved
+Vietnamese news: must translate and keep names, numbers and dates.
 
-### vi-news-b1-close
-
-Vietnamese news: must translate, keep names, numbers and dates, write at B1.
-
-**Options:** source TEXT, level B1, tone NEUTRAL, fidelity CLOSE, about 200 words
+**Options:** source TEXT, tone NEUTRAL, about 200 words
 
 **Source:**
 
@@ -181,15 +157,13 @@ Vietnamese news: must translate, keep names, numbers and dates, write at B1.
 
 **Must not contain:** none
 
-**Judge criteria:** English at CEFR B1. Keeps every point in source order: opening date, capacity, jobs, products, 35% goal, residents' noise concern, monthly air checks. Adds no facts, names or numbers.
+**Judge criteria:** English. Keeps every point in source order: opening date, capacity, jobs, products, 35% goal, residents' noise concern, monthly air checks. Adds no facts, names or numbers.
 
-- [ ] Approved
+### vi-story-storytelling
 
-### vi-story-a2-free-storytelling
+Vietnamese folk-style story, told as a story in English.
 
-Vietnamese folk-style story, free rewrite as an A2 story.
-
-**Options:** source TEXT, level A2, tone STORYTELLING, fidelity FREE, about 200 words
+**Options:** source TEXT, tone STORYTELLING, about 200 words
 
 **Source:**
 
@@ -199,15 +173,13 @@ Vietnamese folk-style story, free rewrite as an A2 story.
 
 **Must not contain:** none
 
-**Judge criteria:** An English story at CEFR A2 with a clear sequence: boy lives with grandmother, takes old buffalo to the river, heavy rain traps it in mud, nobody can help, he ties his grandmother's rope to a big tree and pulls it out, the village praises him and gives him a nickname. Wording is freely rewritten, not a sentence-by-sentence translation. No new characters or events.
+**Judge criteria:** An English story with a clear sequence: boy lives with grandmother, takes old buffalo to the river, heavy rain traps it in mud, nobody can help, he ties his grandmother's rope to a big tree and pulls it out, the village praises him and gives him a nickname. No new characters or events.
 
-- [ ] Approved
-
-### youtube-transcript-b2-cleanup
+### youtube-transcript-cleanup
 
 Spoken transcript with fillers and run-on speech; must drop the speech artifacts.
 
-**Options:** source YOUTUBE, level B2, tone CONVERSATIONAL, fidelity CLOSE, about 200 words
+**Options:** source YOUTUBE, tone CONVERSATIONAL, about 200 words
 
 **Source:**
 
@@ -217,8 +189,6 @@ Spoken transcript with fillers and run-on speech; must drop the speech artifacts
 
 **Must not contain:** ` um `, ` uh `, `like my morning`, `you know`, `welcome back to the channel`, `let me know in the comments`
 
-**Judge criteria:** CEFR B2, friendly but clean prose with full sentences. Keeps the three habits in order: water first, no phone for thirty minutes, write three tasks (not ten). Drops channel talk and filler words.
+**Length for this case:** 75-230 words, because the fillers and channel talk that must go make the source look longer than it is
 
-**Check when reviewing:** The prompt used to fail this case: it kept the channel greeting and the request for comments.
-
-- [ ] Approved
+**Judge criteria:** Friendly but clean prose with full sentences. Keeps the three habits in order: water first, no phone for thirty minutes, write three tasks (not ten). Drops channel talk and filler words.

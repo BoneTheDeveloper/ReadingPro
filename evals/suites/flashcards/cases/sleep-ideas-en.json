@@ -1,0 +1,10 @@
+{
+  "id": "sleep-ideas-en",
+  "note": "Idea cards with English answers.",
+  "passage": "sleep",
+  "options": {
+    "count": 5,
+    "contentType": "CONCEPT",
+    "back": "EN_DEFINITION"
+  }
+}
