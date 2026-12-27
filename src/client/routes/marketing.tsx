@@ -3,7 +3,7 @@ import {
   FileText,
   Brain,
   Lightbulb,
-  MessageCircle,
+  CalendarClock,
 } from "lucide-react";
 import { PlanCards } from "@/client/features/subscription";
 
@@ -33,26 +33,26 @@ const features = [
   {
     icon: FileText,
     color: "text-coral-text bg-coral-soft",
-    title: "Tóm tắt văn bản",
-    description: "Tải lên bất kỳ văn bản nào và nhận tóm tắt tức thì với từ vựng quan trọng được làm nổi bật.",
-  },
-  {
-    icon: Brain,
-    color: "text-indigo bg-indigo-soft",
-    title: "Flashcards",
-    description: "Flashcards thông minh được tạo từ mỗi từ bạn lưu.",
+    title: "Tạo bài đọc",
+    description: "Từ bài báo, PDF, file .txt hoặc YouTube.",
   },
   {
     icon: Lightbulb,
     color: "text-amber-text bg-amber-soft",
-    title: "Dịch văn bản",
-    description: "Dịch tức thì và lưu từ vựng kèm theo ngữ cảnh của đoạn văn.",
+    title: "Dịch theo ngữ cảnh",
+    description: "Nghĩa của từ trong câu đang đọc, có ở gói Pro.",
   },
   {
-    icon: MessageCircle,
+    icon: Brain,
+    color: "text-indigo bg-indigo-soft",
+    title: "Câu hỏi và flashcard",
+    description: "Sinh từ chính bài đọc của bạn.",
+  },
+  {
+    icon: CalendarClock,
     color: "text-success bg-success-soft",
-    title: "Trò chuyện AI",
-    description: "Hỏi bất cứ điều gì về bất kỳ đoạn văn nào và nhận câu trả lời tức thì, theo ngữ cảnh.",
+    title: "Ôn tập từ vựng",
+    description: "Mỗi từ có lịch ôn riêng.",
   },
 ];
 
@@ -196,20 +196,16 @@ export default function MarketingRoute() {
         </nav>
 
         {/* Hero */}
-        <section className="relative pt-32 pb-20 lg:pt-48 lg:pb-32 overflow-hidden">
+        <section className="relative pt-28 pb-12 md:pt-32 md:pb-20 lg:pt-48 lg:pb-32 overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div className="grid lg:grid-cols-2 gap-12 lg:gap-8 items-center">
               <div className="text-center lg:text-left">
-                <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-foreground leading-[1.15] mb-6 tracking-tight">
-                  Đọc thông minh hơn{" "}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-indigo-hover">
-                    với AI
+                <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-foreground leading-[1.15] mb-8 tracking-tight">
+                  Biến tài liệu của bạn{" "}
+                  <span className="inline-block text-transparent bg-clip-text bg-gradient-to-r from-primary to-indigo-hover">
+                    thành bài đọc
                   </span>
                 </h1>
-                <p className="text-lg text-muted-foreground mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-                  Biến bài báo, PDF hay video YouTube thành bài đọc vừa trình độ của bạn — tra từ theo
-                  đúng ngữ cảnh, luyện câu hỏi và ghi nhớ bằng flashcard.
-                </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                   <Link
                     to="/login"
@@ -227,34 +223,28 @@ export default function MarketingRoute() {
         </section>
 
         {/* Features */}
-        <section id="features" className="py-20 bg-surface">
+        <section id="features" className="relative py-12 md:py-20 bg-surface">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-16">
-              <h2 className="text-3xl font-bold text-foreground mb-4">
-                Mọi thứ bạn cần để đọc thông minh hơn
-              </h2>
-              <p className="text-muted-foreground">
-                Mọi thứ bạn cần để đọc thông minh hơn, học nhanh hơn và ghi nhớ nhiều hơn.
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+            <h2 className="sr-only">Tính năng</h2>
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-8">
               {features.map((feature) => (
                 <div
                   key={feature.title}
-                  className="bg-background p-8 rounded-[24px] border border-border hover:shadow-lg transition-all duration-300 group"
+                  className="flex items-start gap-4 md:block bg-background p-4 md:p-8 rounded-[24px] border border-border hover:shadow-lg transition-all duration-300 group"
                 >
                   <div
-                    className={`w-14 h-14 rounded-2xl ${feature.color} flex items-center justify-center text-2xl mb-6 group-hover:scale-110 transition-transform`}
+                    className={`w-11 h-11 md:w-14 md:h-14 shrink-0 rounded-2xl ${feature.color} flex items-center justify-center text-2xl md:mb-6 group-hover:scale-110 transition-transform`}
                   >
                     <feature.icon className="w-6 h-6" />
                   </div>
-                  <h3 className="text-xl font-bold text-foreground mb-3">
-                    {feature.title}
-                  </h3>
-                  <p className="text-muted-foreground text-sm leading-relaxed">
-                    {feature.description}
-                  </p>
+                  <div>
+                    <h3 className="text-base md:text-xl font-bold text-foreground mb-1 md:mb-3">
+                      {feature.title}
+                    </h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">
+                      {feature.description}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -262,7 +252,7 @@ export default function MarketingRoute() {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="py-20 scroll-mt-16">
+        <section id="pricing" className="py-12 md:py-20 scroll-mt-16">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-12">
               <h2 className="text-3xl font-bold text-foreground mb-4">Bảng giá đơn giản</h2>
@@ -291,7 +281,7 @@ export default function MarketingRoute() {
         </section>
 
         {/* CTA */}
-        <section className="py-20 relative overflow-hidden">
+        <section className="py-12 md:py-20 relative overflow-hidden">
           <div className="absolute inset-0 bg-primary" />
           <div
             className="absolute inset-0 opacity-10"
@@ -302,13 +292,6 @@ export default function MarketingRoute() {
           />
 
           <div className="max-w-4xl mx-auto px-4 relative z-10 text-center">
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-              Sẵn sàng chuyển đổi việc đọc tiếng Anh của bạn?
-            </h2>
-            <p className="text-white/90 text-lg mb-10 max-w-2xl mx-auto">
-              Trợ lý AI cá nhân giúp bạn thành thạo tiếng Anh — từ PDF đến video YouTube.
-            </p>
-
             <Link
               to="/login"
               className="inline-block bg-white text-primary font-bold text-lg py-4 px-10 rounded-full hover:bg-background transition-colors shadow-md hover:scale-105"
