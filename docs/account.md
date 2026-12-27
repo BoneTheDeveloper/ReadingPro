@@ -2,6 +2,7 @@
 
 - [Admin accounts](#admin-accounts), local and production
 - [Local test accounts](#local-test-accounts)
+- [Sign-up and email codes](#sign-up-and-email-codes)
 
 ## Admin accounts
 
@@ -74,3 +75,17 @@ Local database only; the password for all is `e2e-pass-123`. Source of truth: `e
 
 **For browser tests only.** `e2e_free` and `e2e_pro` (`@test.invalid`) are recreated by
 `pnpm test:e2e` and deleted by `pnpm test`. Do not keep data in them.
+
+## Sign-up and email codes
+
+Password sign-up needs a password of at least 8
+characters with a digit (rules in `src/shared/auth/credential-rules.ts`, used by
+both the form and the server). It emails a 6-digit code (valid 5 minutes) that
+the user must enter before the account can sign in. "Quên mật khẩu"
+(`/forgot-password`) emails a code the same way to set a new password; a
+Google-only user can use it to add a password. Set the
+`SMTP_*` and `MAIL_FROM` variables in `.env` to send real email (for Gmail, use
+`smtp.gmail.com`, port 587 and an
+[app password](https://support.google.com/accounts/answer/185833)). Without
+`SMTP_HOST`, local development prints the code in the `pnpm dev:api` log
+instead; production refuses to sign anyone up until SMTP is set.
