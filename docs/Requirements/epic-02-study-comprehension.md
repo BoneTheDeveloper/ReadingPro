@@ -17,8 +17,8 @@ multiple-choice questions explained in Vietnamese, and 5 word cards with Vietnam
 
 ## US-06 · Answer comprehension questions
 
-Answer comprehension questions with feedback and source
-citations, so the user can check my understanding of a passage.
+Answer comprehension questions with feedback, so the user can check their understanding of a
+passage.
 
 **Acceptance criteria**
 
@@ -35,7 +35,6 @@ Scenario: Answer a question
   Given a passage has generated questions
   When I select an option and submit
   Then the system shows correct/incorrect feedback with an explanation
-  And it highlights the cited source text in the passage
 
 Scenario: No option selected
   Given I have not selected an option
