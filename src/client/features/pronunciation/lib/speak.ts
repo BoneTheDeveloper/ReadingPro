@@ -6,13 +6,17 @@ const LANG: Record<Accent, string> = { uk: "en-GB", us: "en-US" };
 
 const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
-/** Browser speech. Voices load late in some browsers; `lang` alone still picks one then. */
+const accentVoice = (accent: Accent) =>
+  canSpeak()
+    ? window.speechSynthesis.getVoices().find((voice) => voice.lang.replace("_", "-") === LANG[accent])
+    : undefined;
+
 function speakWithBrowser(text: string, accent: Accent): void {
   if (!canSpeak()) return;
   const synth = window.speechSynthesis;
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = LANG[accent];
-  utterance.voice = synth.getVoices().find((voice) => voice.lang.replace("_", "-") === LANG[accent]) ?? null;
+  utterance.voice = accentVoice(accent) ?? null;
   synth.cancel();
   synth.speak(utterance);
 }
@@ -32,5 +36,13 @@ export function speak(text: string, accent: Accent, voice?: Voice | null): void 
   });
 }
 
-/** Whether the word can be heard at all in this accent. */
-export const canPlay = (voice?: Voice | null) => !!voice?.audioUrl || canSpeak();
+/** Whether the device has a voice of its own in this accent. */
+export const hasDeviceVoice = (accent: Accent) => !!accentVoice(accent);
+
+/** Browsers load their voices late; tells when the list changes. */
+export function onVoicesChange(listener: () => void): () => void {
+  if (!canSpeak()) return () => {};
+  const synth = window.speechSynthesis;
+  synth.addEventListener("voiceschanged", listener);
+  return () => synth.removeEventListener("voiceschanged", listener);
+}
