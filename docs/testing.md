@@ -40,8 +40,9 @@ pnpm test:e2e e2e/vocabulary-decks.spec.ts   # one file
 - They reuse servers already running on ports 3000 and 3001, or start and stop their own.
   With several worktrees, check that the running servers belong to the one you are testing.
 - They sign in with their own accounts, which each test recreates.
-- Creating a quiz in `vocabulary-quiz.spec.ts` starts a real background job. With
-  `AI_GATEWAY_API_KEY` set, it calls the model.
+- The API server they start has no AI Gateway credentials, so the background job of the quiz
+  created in `vocabulary-quiz.spec.ts` fails instead of calling the model. A server you started
+  yourself keeps them, and that job then costs money.
 - After a failure, the screenshot and trace are in `test-results/`.
 
 ## Check by hand

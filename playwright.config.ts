@@ -18,7 +18,14 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
   webServer: [
-    { command: "pnpm dev:api", url: "http://localhost:3001/api/auth/ok", reuseExistingServer: true, timeout: 120_000 },
+    {
+      command: "pnpm dev:api",
+      url: "http://localhost:3001/api/auth/ok",
+      reuseExistingServer: true,
+      timeout: 120_000,
+      // No AI credentials, so a test that starts an AI job fails that job instead of paying for it.
+      env: { AI_GATEWAY_API_KEY: "", VERCEL_OIDC_TOKEN: "" },
+    },
     { command: "pnpm dev:web", url: "http://localhost:3000", reuseExistingServer: true, timeout: 120_000 },
   ],
 });

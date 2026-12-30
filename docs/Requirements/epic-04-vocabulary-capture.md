@@ -60,8 +60,8 @@ Scenario: AI meaning for a Free user
 - Pronunciation is fetched by the server and kept for 30 days (1 day when the word has none):
   the IPA from the Free Dictionary API (dictionaryapi.dev), whose own audio files are no longer
   served, and the recordings from Wikimedia Commons (`En-uk-<word>.ogg`, `En-us-<word>.ogg`). Each of the UK and US buttons shows its
-  IPA and plays a real recording; without one, the browser's speech reads the word in that
-  accent and the button is marked "máy". The same buttons appear on review cards and in
+  IPA and plays a real recording; without one, the device's own voice in that accent reads the
+  word. With neither, the button is dimmed and cannot be pressed. The same buttons appear on review cards and in
   "Duyệt".
 - The view also opens outside translators (Google Dịch for the word or the sentence,
   Cambridge, Oxford Learner's, DeepL) in one reused popup window.

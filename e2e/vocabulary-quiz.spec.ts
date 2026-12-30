@@ -68,8 +68,8 @@ test("creating a quiz returns at once and it shows as being written", async ({ p
   const dialog = await openQuiz(page);
   // Ready-made defaults: smart, 10 questions, every deck.
   await expect(dialog.getByText("Ôn nhanh · Tất cả các bộ")).toBeVisible();
-  await expect(dialog.getByText("Thông minh", { exact: true })).toBeVisible();
   await dialog.getByText("Tuỳ chỉnh").click();
+  await expect(dialog.getByRole("button", { name: "Thông minh", exact: true })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("group", { name: "Số câu" }).getByRole("button", { name: "5", exact: true }).click();
   await dialog.getByRole("button", { name: "Tạo bài ôn" }).click();
   await expect(page.getByText("Đang soạn bài ôn", { exact: false })).toBeVisible();
@@ -103,7 +103,7 @@ test("Pro takes a ready quiz, resumes it, and sends a missed word back to relear
   await expect(page).toHaveURL(/\/vocabulary\/quiz\//);
 
   // A right answer moves on by itself.
-  const saved = page.waitForResponse((r) => r.url().endsWith("/progress") && r.request().method() === "PUT");
+  const saved = page.waitForResponse((r) => r.url().endsWith("/progress") && r.request().method() === "PATCH");
   await page.getByRole("button", { name: /gate nghĩa/ }).click();
   await expect(page.getByText("Chính xác.", { exact: false })).toBeVisible();
   await saved;
