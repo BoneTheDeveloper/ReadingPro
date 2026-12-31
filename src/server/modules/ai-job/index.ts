@@ -6,4 +6,5 @@ export {
   launchAiJob,
   runAiJobStep,
 } from "./ai-job-service";
+export { listAiJobErrors } from "./ai-job-repository";
 export { defineAiTask, runAiTask, streamAiTask, type AiCallOptions, type AiOverrides } from "./ai-task";

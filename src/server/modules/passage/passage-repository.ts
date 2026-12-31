@@ -20,8 +20,8 @@ export async function findPassageForUser(
 export async function listPassagesForUser(
   userId: string,
   db: Queryable = pool,
-): Promise<PassageListItem[]> {
-  const { rows } = await db.query<PassageListItem>(
+): Promise<Omit<PassageListItem, "failureReason">[]> {
+  const { rows } = await db.query<Omit<PassageListItem, "failureReason">>(
     `SELECT "id", "title", "cefrLevel", "wordCount", "sourceType", "status", "createdAt"
      FROM "Passage" WHERE "userId" = $1
      ORDER BY "createdAt" DESC`,

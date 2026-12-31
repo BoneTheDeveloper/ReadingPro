@@ -24,6 +24,9 @@ const passageListItemSchema = passageSchema.pick({
   sourceType: true,
   status: true,
   createdAt: true,
+}).extend({
+  /** Why processing failed, such as "youtube.no_transcript"; null unless FAILED. */
+  failureReason: z.string().nullable(),
 });
 
 export const passageListSchema = z.array(passageListItemSchema);

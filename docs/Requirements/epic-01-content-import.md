@@ -63,12 +63,13 @@ User import a YouTube link; its captions become the source of a study passage.
 Scenario: Import a transcribable video
   Given I paste a valid YouTube link
   When I submit
-  Then the system retrieves the transcript and creates a passage from it
+  Then a card appears in the source list at once
+  And the system retrieves the transcript in the background and creates a passage from it
 
 Scenario: Video has no usable transcript
   Given the linked video has no available transcript
   When I submit
-  Then the system says the video has no captions, and the import is not counted
+  Then the card fails and says the video has no captions, and the import is given back
 
 Scenario: Video is too long
   Given the linked video is longer than the limit
@@ -78,7 +79,7 @@ Scenario: Video is too long
 Scenario: Captions cannot be fetched right now
   Given the caption service fails
   When I submit
-  Then the system asks me to try again, keeps my link, and the import is not counted
+  Then the card fails and asks me to try again later, and the import is given back
 ```
 
 - A video may be up to 25 minutes on every plan (`MAX_VIDEO_MINUTES` in
@@ -86,8 +87,9 @@ Scenario: Captions cannot be fetched right now
   check runs before an import or a caption credit is spent.
 - Supadata fetches the captions, manual or automatic, because YouTube blocks caption requests
   from Vercel. English captions come first, otherwise the video's first language.
-- An import is counted only when the captions can be used. It is taken before the caption
-  request, so a user with none left cannot cause one, and given back on any failure.
+- An import is counted only when the captions can be used. It is taken on submit, so a user
+  with none left cannot cause a caption request, and given back on any failure.
+- The captions are fetched in the workflow because this can take over 15 seconds.
 
 - Transcription is the import path (chosen for cost efficiency over re-processing audio).
 - Every import passes through a refinement stage before it is stored, so a passage

@@ -95,6 +95,17 @@ export async function markStaleAiJobsFailed(
   return rows;
 }
 
+/** The error code of each entity's latest job, for entities whose job has one. */
+export async function listAiJobErrors(entityIds: string[], db: Queryable = pool): Promise<Map<string, string>> {
+  if (entityIds.length === 0) return new Map();
+  const { rows } = await db.query<{ entityId: string; errorCode: string | null }>(
+    `SELECT DISTINCT ON ("entityId") "entityId", "errorCode" FROM "AiJob"
+     WHERE "entityId" = ANY($1::uuid[]) ORDER BY "entityId", "attempt" DESC`,
+    [entityIds],
+  );
+  return new Map(rows.flatMap((row) => (row.errorCode ? [[row.entityId, row.errorCode] as const] : [])));
+}
+
 /** Claims the refund of a failed job; true only for the first caller. */
 export async function claimAiJobRefund(id: string, db: Queryable = pool): Promise<boolean> {
   const { rowCount } = await db.query(

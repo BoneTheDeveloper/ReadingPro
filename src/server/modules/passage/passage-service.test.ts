@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FatalError } from "workflow";
 import { start } from "workflow/api";
 import { pool } from "@/server/lib/db";
 import { createTestUser, deleteTestUsers } from "@/server/test/users";
 import { PLAN_QUOTAS } from "@/shared/plan/plans";
 import { parseDurationSeconds } from "./ingestion/youtube-transcript";
-import { submitPassageForUser } from "./passage-service";
+import { listPassagesForUser, submitPassageForUser } from "./passage-service";
+import { failStep, preprocessStep, type PassageProcessingInput } from "./workflow/steps";
 
 vi.mock("workflow/api", () => ({ start: vi.fn(async () => ({})) }));
 
@@ -62,23 +64,26 @@ const importVideo = (userId: string) =>
     youtubeUrl: "https://www.youtube.com/watch?v=arj7oStGLkU",
   });
 
+/** Runs the steps the workflow runs up to the AI rewrite, on the input it was started with. */
+async function loadCaptions() {
+  const [, args] = vi.mocked(start).mock.calls.at(-1) as unknown as [unknown, [PassageProcessingInput]];
+  try {
+    return await preprocessStep(args[0]);
+  } catch (error) {
+    await failStep(args[0]);
+    throw error;
+  }
+}
+
 describe("importing a YouTube video", () => {
-  it("fetches the captions once, hands them to the workflow and counts one import", async () => {
+  it("saves the passage without waiting for the captions, and counts one import", async () => {
     const userId = await newUser();
-    mockServices("PT14M4S", () => captions(80));
+    mockServices("PT14M4S");
 
     expect(await importVideo(userId)).toMatchObject({ status: "PENDING", sourceType: "YOUTUBE" });
 
-    expect(captionRequests()).toBe(1);
-    const [, args] = vi.mocked(start).mock.calls[0] as unknown as [unknown, [{ source: string }]];
-    expect(args[0].source).toContain("word word");
+    expect(captionRequests()).toBe(0);
     expect(await used(userId)).toBe(1);
-  });
-
-  it("accepts a video longer than the Free text limit", async () => {
-    const userId = await newUser();
-    mockServices("PT25M59S", () => captions(5_000));
-    await expect(importVideo(userId)).resolves.toMatchObject({ status: "PENDING" });
   });
 
   it.each([
@@ -86,55 +91,61 @@ describe("importing a YouTube video", () => {
     ["PT3H7M", "youtube.too_long"],
     ["P0D", "youtube.video_unavailable"],
     [null, "youtube.video_unavailable"],
-  ])("refuses a video of length %s before any caption request", async (duration, reason) => {
+  ])("refuses a video of length %s before anything is saved", async (duration, reason) => {
     const userId = await newUser();
     mockServices(duration);
     await expect(importVideo(userId)).rejects.toMatchObject({ reason });
-    expect(captionRequests()).toBe(0);
+    expect(await listPassagesForUser(userId)).toEqual([]);
     expect(await used(userId)).toBe(0);
   });
 
-  it("gives the import back when the video has no captions", async () => {
+  it("starts nothing for a user with no imports left", async () => {
     const userId = await newUser();
-    mockServices("PT5M", () => json({ error: "transcript-unavailable" }, 206));
-    await expect(importVideo(userId)).rejects.toMatchObject({ reason: "youtube.no_transcript" });
+    mockServices("PT5M");
+    for (let i = 0; i < PLAN_QUOTAS.FREE.passage_import; i++) await importVideo(userId);
+    vi.mocked(start).mockClear();
+
+    await expect(importVideo(userId)).rejects.toMatchObject({ reason: "plan.quota_exceeded" });
+    expect(start).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetching a video's captions in the workflow", () => {
+  it("accepts captions longer than the Free text limit", async () => {
+    const userId = await newUser();
+    mockServices("PT25M59S", () => captions(5_000));
+    await importVideo(userId);
+
+    expect((await loadCaptions()).normalized).toContain("word word");
     expect(captionRequests()).toBe(1);
-    expect(await used(userId)).toBe(0);
-  });
-
-  it("gives the import back when the captions are too short", async () => {
-    const userId = await newUser();
-    mockServices("PT5M", () => captions(10));
-    await expect(importVideo(userId)).rejects.toMatchObject({ reason: "passage.too_short" });
-    expect(await used(userId)).toBe(0);
+    expect(await used(userId)).toBe(1);
   });
 
   it("tries again once after a failure on the caption service's side", async () => {
     const userId = await newUser();
     mockServices("PT5M", () => json({}, 502), () => captions(80));
-    await expect(importVideo(userId)).resolves.toMatchObject({ status: "PENDING" });
+    await importVideo(userId);
+
+    await expect(loadCaptions()).resolves.toBeDefined();
     expect(await used(userId)).toBe(1);
   });
 
   it.each([
-    ["the service keeps failing", 502, 2],
-    ["the credits are used up", 429, 1],
-  ])("reports a failed fetch, not missing captions, when %s", async (_case, status, requests) => {
+    ["the video has no captions", "youtube.no_transcript", 1, () => json({ error: "transcript-unavailable" }, 206)],
+    ["the captions are too short", "passage.too_short", 1, () => captions(10)],
+    ["the service keeps failing", "youtube.fetch_failed", 2, () => json({}, 502)],
+    ["the credits are used up", "youtube.fetch_failed", 1, () => json({}, 429)],
+  ])("fails the passage with its reason and gives the import back when %s", async (_case, reason, requests, answer) => {
     const userId = await newUser();
-    mockServices("PT5M", () => json({}, status), () => json({}, status));
-    await expect(importVideo(userId)).rejects.toMatchObject({ reason: "youtube.fetch_failed", status: 502 });
+    mockServices("PT5M", answer, answer);
+    await importVideo(userId);
+
+    // Fatal, so the workflow does not repeat a paid request.
+    await expect(loadCaptions()).rejects.toSatisfy((error) => FatalError.is(error));
+
     expect(captionRequests()).toBe(requests);
+    expect(await listPassagesForUser(userId)).toMatchObject([{ status: "FAILED", failureReason: reason }]);
     expect(await used(userId)).toBe(0);
-  });
-
-  it("makes no caption request for a user with no imports left", async () => {
-    const userId = await newUser();
-    mockServices("PT5M", ...Array.from({ length: PLAN_QUOTAS.FREE.passage_import }, () => () => captions(80)));
-    for (let i = 0; i < PLAN_QUOTAS.FREE.passage_import; i++) await importVideo(userId);
-    fetchMock.mockClear();
-
-    await expect(importVideo(userId)).rejects.toMatchObject({ reason: "plan.quota_exceeded" });
-    expect(captionRequests()).toBe(0);
   });
 });
 

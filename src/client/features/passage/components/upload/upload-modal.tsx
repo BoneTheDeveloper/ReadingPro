@@ -68,10 +68,10 @@ export function UploadModal({ isOpen, onClose, onClientError }: UploadModalProps
         handleClose();
       },
       onError: (err) => {
-        // A 400 means the source itself is unusable (no subtitles, too short or
-        // too long for the plan) — the user fixes that with another source, so
-        // keep the modal open with the message. Captions that could not be
-        // fetched keep it open too, with the link still there to try again.
+        // A 400 means the source itself is unusable (too short, or too long) —
+        // the user fixes that with another source, so keep the modal open with
+        // the message. A video that could not be checked keeps it open too, with
+        // the link still there to try again.
         // Anything else is a real failure: hand it to the workspace and close.
         const canRetry = isApiError(err) && err.reason === "youtube.fetch_failed";
         if (canRetry || (isApiError(err) && err.status === 400)) {

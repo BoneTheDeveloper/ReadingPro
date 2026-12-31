@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
 } from "@/client/components/ui/dropdown-menu";
 import { cefrBand, type PassageListItem } from "@/shared/passage/schema";
+import { getFailureMessage } from "@/client/lib/api/error-message";
 import { ProcessingStatus, type SourceType } from "@/shared/enums";
 
 const SOURCE_TYPE_VISUAL: Record<SourceType, { icon: LucideIcon; color: string }> = {
@@ -97,7 +98,9 @@ export function SourceListItem({ item, active, onSelect, onDelete }: SourceListI
         </div>
         <p
           className={cn(
-            "text-[11px] truncate mt-px",
+            "text-[11px] mt-px",
+            // A failure is read in full; the other lines stay on one row.
+            !isFailed && "truncate",
             isFailed
               ? "text-destructive"
               : isPending
@@ -110,7 +113,7 @@ export function SourceListItem({ item, active, onSelect, onDelete }: SourceListI
           {isPending
             ? "Đang xử lý..."
             : isFailed
-              ? "Xử lý thất bại — xoá và tải lên lại"
+              ? getFailureMessage(item.failureReason)
               : metaLine(item)}
         </p>
       </div>

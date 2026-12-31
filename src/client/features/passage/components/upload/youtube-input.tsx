@@ -76,7 +76,7 @@ export function YouTubeInput({ onSubmit, isPending, isRejected, submitError, onE
         <p role="alert" className="text-sm text-destructive">{error ?? submitError}</p>
       )}
       <Button type="submit" disabled={!isUrlFormatValid || isPending || isRejected} className="w-full">
-        {isPending ? "Đang lấy phụ đề…" : "Thêm"}
+        {isPending ? "Đang kiểm tra video…" : "Thêm"}
       </Button>
     </form>
   );

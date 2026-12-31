@@ -1,9 +1,9 @@
-import { consumeQuota, getUserTier, refundQuota } from "@/server/modules/subscription";
-import { MIN_SOURCE_WORDS, PLAN_PASSAGE_LIMITS, countWords, type PlanTier } from "@/shared/plan/plans";
+import { consumeQuota, getUserTier } from "@/server/modules/subscription";
+import { PLAN_PASSAGE_LIMITS, type PlanTier } from "@/shared/plan/plans";
 import { passageGenerationOptionsSchema } from "@/shared/passage/schema";
 import { start } from "workflow/api";
 import { AppError } from "@/server/lib/errors";
-import { failStaleAiJobs, launchAiJob } from "@/server/modules/ai-job";
+import { failStaleAiJobs, launchAiJob, listAiJobErrors } from "@/server/modules/ai-job";
 import type { CreatePassageInput, Passage, PassageListItem } from "@/shared/passage/schema";
 import {
   createPassageForUser,
@@ -12,56 +12,49 @@ import {
   findPassageForUser,
   listPassagesForUser as listPassageRows,
 } from "./passage-repository";
-import { fetchTranscript, requireImportableVideo } from "./ingestion/youtube-transcript";
+import { requireEnoughWords } from "./ingestion/preprocess";
+import { requireImportableVideo } from "./ingestion/youtube-transcript";
 import { passageProcessingWorkflow } from "./workflow/index";
+import type { PassageSource } from "./workflow/steps";
 
-/** Passages whose processing died without reaching its failure step are failed first. */
+/**
+ * The user's passages, each failed one with the reason its processing recorded.
+ * Passages whose processing died without reaching its failure step are failed first.
+ */
 export async function listPassagesForUser(userId: string): Promise<PassageListItem[]> {
   await failPendingPassages(userId, await failStaleAiJobs(userId, "PASSAGE"));
-  return listPassageRows(userId);
-}
-
-function requireEnoughWords(source: string): number {
-  const words = countWords(source);
-  if (words < MIN_SOURCE_WORDS) {
-    throw new AppError("passage.too_short", "Source is too short", { words, min: MIN_SOURCE_WORDS });
-  }
-  return words;
+  const passages = await listPassageRows(userId);
+  const failedIds = passages.filter((passage) => passage.status === "FAILED").map((passage) => passage.id);
+  const errors = await listAiJobErrors(failedIds);
+  return passages.map((passage) => ({ ...passage, failureReason: errors.get(passage.id) ?? null }));
 }
 
 /**
- * The video's captions, with one import already spent. The import is spent
- * first so that a user with none left cannot run up caption requests, and is
- * given back whenever the captions cannot be used.
+ * The video, with one import already spent. Only the free check runs here; the
+ * captions can take many seconds, so the workflow fetches them. It gives the
+ * import back when they cannot be used.
  */
-async function spendImportOnVideo(userId: string, youtubeUrl: string): Promise<string> {
+async function spendImportOnVideo(userId: string, youtubeUrl: string): Promise<PassageSource> {
   const videoId = await requireImportableVideo(youtubeUrl);
   await consumeQuota(userId, "passage_import");
-  try {
-    const transcript = await fetchTranscript(videoId);
-    requireEnoughWords(transcript);
-    return transcript;
-  } catch (error) {
-    await refundQuota(userId, "passage_import");
-    throw error;
-  }
+  return { videoId };
 }
 
 /** The text, with one import already spent; a text outside the tier's size limits spends nothing. */
-async function spendImportOnText(userId: string, text: string, tier: PlanTier): Promise<string> {
+async function spendImportOnText(userId: string, text: string, tier: PlanTier): Promise<PassageSource> {
   const words = requireEnoughWords(text);
   const max = PLAN_PASSAGE_LIMITS[tier].maxSourceWords;
   if (words > max) {
     throw new AppError("passage.too_long", "Source is too long for the plan", { words, max, tier });
   }
   await consumeQuota(userId, "passage_import");
-  return text;
+  return { text };
 }
 
 /**
- * Saves the passage as PENDING and hands it to the processing workflow. A
- * source that cannot be used is rejected before anything is saved, and never
- * costs the user an import.
+ * Saves the passage as PENDING and hands it to the processing workflow. A text
+ * or video that is already known to be unusable is rejected before anything is
+ * saved, and never costs the user an import.
  */
 export async function submitPassageForUser(
   userId: string,

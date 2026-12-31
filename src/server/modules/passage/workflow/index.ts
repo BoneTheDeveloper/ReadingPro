@@ -1,6 +1,6 @@
 /**
  * Passage processing workflow.
- * Orchestrates preprocessing and AI processing with durable execution.
+ * Loads and cleans the source, then rewrites it with AI, with durable execution.
  */
 import { preprocessStep, aiProcessStep, failStep, type PassageProcessingInput } from "./steps";
 
@@ -8,7 +8,7 @@ export async function passageProcessingWorkflow(args: PassageProcessingInput) {
   "use workflow";
 
   try {
-    // Step 1: Preprocess (source cleaning + normalization)
+    // Step 1: Preprocess (fetch a video's captions, clean and normalize)
     const { normalized } = await preprocessStep(args);
 
     // Step 2: Run AI processing (metadata + content)
