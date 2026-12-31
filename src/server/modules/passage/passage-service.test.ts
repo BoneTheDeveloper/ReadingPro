@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FatalError } from "workflow";
+import { RetryableError } from "workflow";
 import { start } from "workflow/api";
 import { pool } from "@/server/lib/db";
 import { createTestUser, deleteTestUsers } from "@/server/test/users";
 import { PLAN_QUOTAS } from "@/shared/plan/plans";
 import { parseDurationSeconds } from "./ingestion/youtube-transcript";
 import { listPassagesForUser, submitPassageForUser } from "./passage-service";
-import { failStep, preprocessStep, type PassageProcessingInput } from "./workflow/steps";
+import { passageProcessingWorkflow } from "./workflow/index";
+import { preprocessStep, type PassageProcessingInput } from "./workflow/steps";
 
 vi.mock("workflow/api", () => ({ start: vi.fn(async () => ({})) }));
 
@@ -64,15 +65,10 @@ const importVideo = (userId: string) =>
     youtubeUrl: "https://www.youtube.com/watch?v=arj7oStGLkU",
   });
 
-/** Runs the steps the workflow runs up to the AI rewrite, on the input it was started with. */
-async function loadCaptions() {
+/** The input the last import started its workflow with. */
+function workflowInput() {
   const [, args] = vi.mocked(start).mock.calls.at(-1) as unknown as [unknown, [PassageProcessingInput]];
-  try {
-    return await preprocessStep(args[0]);
-  } catch (error) {
-    await failStep(args[0]);
-    throw error;
-  }
+  return args[0];
 }
 
 describe("importing a YouTube video", () => {
@@ -116,34 +112,38 @@ describe("fetching a video's captions in the workflow", () => {
     mockServices("PT25M59S", () => captions(5_000));
     await importVideo(userId);
 
-    expect((await loadCaptions()).normalized).toContain("word word");
+    expect((await preprocessStep(workflowInput())).normalized).toContain("word word");
     expect(captionRequests()).toBe(1);
     expect(await used(userId)).toBe(1);
   });
 
-  it("tries again once after a failure on the caption service's side", async () => {
+  it("can fetch the captions on a later try, after the service refused or failed", async () => {
     const userId = await newUser();
-    mockServices("PT5M", () => json({}, 502), () => captions(80));
+    mockServices("PT5M", () => json({}, 429), () => json({}, 502), () => captions(80));
     await importVideo(userId);
 
-    await expect(loadCaptions()).resolves.toBeDefined();
+    for (let i = 0; i < 2; i++) {
+      await expect(preprocessStep(workflowInput())).rejects.toSatisfy((error) => RetryableError.is(error));
+    }
+    expect((await preprocessStep(workflowInput())).normalized).toContain("word word");
+    expect(await listPassagesForUser(userId)).toMatchObject([{ status: "PENDING", failureReason: null }]);
     expect(await used(userId)).toBe(1);
   });
 
   it.each([
-    ["the video has no captions", "youtube.no_transcript", 1, () => json({ error: "transcript-unavailable" }, 206)],
-    ["the captions are too short", "passage.too_short", 1, () => captions(10)],
-    ["the service keeps failing", "youtube.fetch_failed", 2, () => json({}, 502)],
-    ["the credits are used up", "youtube.fetch_failed", 1, () => json({}, 429)],
-  ])("fails the passage with its reason and gives the import back when %s", async (_case, reason, requests, answer) => {
+    ["the video has no captions", "youtube.no_transcript", "completes", () => json({ error: "transcript-unavailable" }, 206)],
+    ["the captions are too short", "passage.too_short", "completes", () => captions(10)],
+    ["the service keeps failing", "youtube.fetch_failed", "fails", () => json({}, 502)],
+  ])("fails the passage with its reason and gives the import back when %s", async (_case, reason, run, answer) => {
     const userId = await newUser();
-    mockServices("PT5M", answer, answer);
+    mockServices("PT5M", answer);
     await importVideo(userId);
 
-    // Fatal, so the workflow does not repeat a paid request.
-    await expect(loadCaptions()).rejects.toSatisfy((error) => FatalError.is(error));
+    // Only a failure on our side fails the run; an unusable video is a normal end.
+    const outcome = passageProcessingWorkflow(workflowInput()).then(() => "completes", () => "fails");
+    expect(await outcome).toBe(run);
 
-    expect(captionRequests()).toBe(requests);
+    expect(captionRequests()).toBe(1);
     expect(await listPassagesForUser(userId)).toMatchObject([{ status: "FAILED", failureReason: reason }]);
     expect(await used(userId)).toBe(0);
   });

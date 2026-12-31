@@ -10,6 +10,7 @@ export async function passageProcessingWorkflow(args: PassageProcessingInput) {
   try {
     // Step 1: Preprocess (fetch a video's captions, clean and normalize)
     const { normalized } = await preprocessStep(args);
+    if (normalized === null) return;
 
     // Step 2: Run AI processing (metadata + content)
     await aiProcessStep({ ...args, normalized });

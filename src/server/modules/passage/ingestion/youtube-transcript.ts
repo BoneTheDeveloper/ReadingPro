@@ -85,6 +85,8 @@ const transcriptSchema = z.object({ content: z.array(z.object({ text: z.string()
 /**
  * The video's captions, manual or automatic: English when it has them,
  * otherwise its first language. `native` never pays for a generated transcript.
+ * The workflow repeats a failed fetch: Supadata also refuses requests that come
+ * too close together (429).
  */
 export async function fetchTranscript(videoId: string): Promise<string> {
   const key = requireKey("SUPADATA_API_KEY");
@@ -94,11 +96,7 @@ export async function fetchTranscript(videoId: string): Promise<string> {
     mode: "native",
     lang: "en",
   }).toString();
-  const attempt = () => request("supadata", url, key, "x-api-key", TRANSCRIPT_TIMEOUT_MS);
-
-  // Only failures on their side are worth repeating; Supadata does not charge for those.
-  let response = await attempt();
-  if (!response || response.status >= 500) response = await attempt();
+  const response = await request("supadata", url, key, "x-api-key", TRANSCRIPT_TIMEOUT_MS);
 
   // Supadata answers 206 when the video has no captions.
   if (response?.status === 206) throw new AppError("youtube.no_transcript", "Video has no transcript", { videoId });

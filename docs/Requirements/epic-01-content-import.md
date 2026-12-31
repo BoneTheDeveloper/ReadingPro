@@ -89,7 +89,8 @@ Scenario: Captions cannot be fetched right now
   from Vercel. English captions come first, otherwise the video's first language.
 - An import is counted only when the captions can be used. It is taken on submit, so a user
   with none left cannot cause a caption request, and given back on any failure.
-- The captions are fetched in the workflow because this can take over 15 seconds.
+- The captions are fetched in the workflow because this can take over 15 seconds. When the
+  caption service fails or refuses, the workflow tries twice more before the card fails.
 
 - Transcription is the import path (chosen for cost efficiency over re-processing audio).
 - Every import passes through a refinement stage before it is stored, so a passage
