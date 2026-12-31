@@ -393,13 +393,19 @@
     background-color: var(--indigo-hover);
 }
 
-/* Reading content — editorial serif */
+/* Reading content — editorial serif. The size stays the same when the side
+   panels open or close, so readers keep their place while answering questions;
+   the width cap keeps lines near 80 characters. */
+.reading-column {
+    max-width: 850px;
+    margin-inline: auto;
+}
+
 .reading-content {
     font-family: var(--font-serif);
-    font-size: 1.125rem; /* 18px */
-    line-height: 1.85;
+    font-size: 1.3125rem; /* 21px */
+    line-height: 1.7;
     letter-spacing: 0.01em;
-    max-width: 66ch;
 }
 
 /* Studio slide-in overlay (right → left) — wireframe §1 lines 252-260 */
