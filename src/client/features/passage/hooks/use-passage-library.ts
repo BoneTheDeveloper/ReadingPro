@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect } from "react";
 import { useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeletePassageMutation } from "../api/mutations";
 import { passageQueries } from "../api/queries";
+import { subscriptionQueries } from "@/client/features/subscription";
 import type { PassageListItem } from "@/shared/passage/schema";
 
 const PASSAGE_PARAM = "passageId";
@@ -28,6 +29,13 @@ export function usePassageLibrary() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: passages = [] } = useQuery(passageQueries.list());
   const deleteMutation = useDeletePassageMutation();
+
+  // A failed import is given back in the background, so the usage shown has to be read again.
+  const queryClient = useQueryClient();
+  const failedCount = passages.filter((p) => p.status === "FAILED").length;
+  useEffect(() => {
+    if (failedCount > 0) void queryClient.invalidateQueries({ queryKey: subscriptionQueries.status().queryKey });
+  }, [failedCount, queryClient]);
 
   // Resolving the param against the list is the single COMPLETED guard: a
   // stale, deleted, or hand-edited id reads as "nothing selected", so callers

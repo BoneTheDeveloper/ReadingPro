@@ -58,7 +58,7 @@ pnpm test:e2e e2e/vocabulary-decks.spec.ts   # one file
 | Sign-up and password reset | Leave `SMTP_HOST` empty and read the code in the `pnpm dev:api` log |
 | Payment | Follow the [mock webhook steps](payment.md#demo-local-với-webhook-giả) |
 | Anything that generates with AI | Set `AI_GATEWAY_API_KEY`; each generation costs money |
-| A background job that fails or hangs | Run `pnpm workflow:inspect` |
+| A background job that fails or hangs | Locally, run `pnpm workflow:inspect`. On Vercel, open the project's Workflows page and choose Preview or Production |
 | AI errors, time and tokens | Sign in as `manual_admin` and open `/admin/ai` |
 
 The expected behavior of each feature is in its [requirements page](Requirements/).

@@ -33,7 +33,7 @@ export function useCreatePassageMutation() {
     // rewrites content/title/cefrLevel server-side afterwards.
     onSuccess: ({ id, title, cefrLevel, wordCount, sourceType, status, createdAt }) => {
       queryClient.setQueryData(listKey, (prev: PassageListItem[] = []) => [
-        { id, title, cefrLevel, wordCount, sourceType, status, createdAt },
+        { id, title, cefrLevel, wordCount, sourceType, status, createdAt, failureReason: null },
         ...prev,
       ]);
     },

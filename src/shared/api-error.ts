@@ -47,7 +47,10 @@ export const ERROR_REASONS = {
   "passage.too_short": { status: 400, code: ERROR_CODES.VALIDATION },
   "passage.too_long": { status: 400, code: ERROR_CODES.VALIDATION },
   "youtube.url_invalid": { status: 400, code: ERROR_CODES.VALIDATION },
+  "youtube.video_unavailable": { status: 400, code: ERROR_CODES.VALIDATION },
+  "youtube.too_long": { status: 400, code: ERROR_CODES.VALIDATION },
   "youtube.no_transcript": { status: 400, code: ERROR_CODES.VALIDATION },
+  "youtube.fetch_failed": { status: 502, code: ERROR_CODES.INTERNAL },
   "chat.invalid_request": { status: 400, code: ERROR_CODES.VALIDATION },
   "internal": { status: 500, code: ERROR_CODES.INTERNAL },
 } as const satisfies Record<string, { status: number; code: ErrorCode }>;

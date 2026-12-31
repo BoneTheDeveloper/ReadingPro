@@ -1,30 +1,18 @@
-import { sourceCleaners, coreNormalize } from "./normalizer";
-import { requireTranscript } from "./youtube-transcript";
-import type { CreatePassageInput } from "@/shared/passage/schema";
+import { AppError } from "@/server/lib/errors";
 import type { SourceType } from "@/shared/enums";
-
-export interface PreprocessedText {
-  normalized: string;
-  isFromYouTube: boolean;
-}
-
-async function extractRawText(input: CreatePassageInput): Promise<string> {
-  if (input.sourceType === "YOUTUBE") return requireTranscript(input.youtubeUrl);
-  return input.text;
-}
+import { MIN_SOURCE_WORDS, countWords } from "@/shared/plan/plans";
+import { sourceCleaners, coreNormalize } from "./normalizer";
 
 /** Source-specific cleaning, then the universal normalization. */
 export function normalizeSource(sourceType: SourceType, rawText: string): string {
   return coreNormalize(sourceCleaners[sourceType](rawText));
 }
 
-export async function preprocessPassage(
-  input: CreatePassageInput,
-): Promise<PreprocessedText> {
-  const rawText = await extractRawText(input);
-
-  return {
-    normalized: normalizeSource(input.sourceType, rawText),
-    isFromYouTube: input.sourceType === "YOUTUBE",
-  };
+/** The source's word count; a source too short to make a passage from is refused. */
+export function requireEnoughWords(source: string): number {
+  const words = countWords(source);
+  if (words < MIN_SOURCE_WORDS) {
+    throw new AppError("passage.too_short", "Source is too short", { words, min: MIN_SOURCE_WORDS });
+  }
+  return words;
 }

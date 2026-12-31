@@ -93,11 +93,11 @@ describe("AI job lifecycle", () => {
     const { userId, entityId } = await setup();
     const jobId = await launch(userId, entityId);
 
-    const noTranscript = new AppError("youtube.no_transcript", "Video has no transcript");
-    await expect(runAiJobStep(jobId, async () => Promise.reject(noTranscript))).rejects.toThrow();
+    const deleted = new AppError("passage.not_found", "Passage not found");
+    await expect(runAiJobStep(jobId, async () => Promise.reject(deleted))).rejects.toThrow();
     await failAiJob(jobId);
 
-    expect(await job(jobId)).toMatchObject({ status: "FAILED", errorCode: "youtube.no_transcript", quotaRefunded: false });
+    expect(await job(jobId)).toMatchObject({ status: "FAILED", errorCode: "passage.not_found", quotaRefunded: false });
     expect(await used(userId)).toBe(1);
   });
 

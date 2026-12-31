@@ -163,7 +163,7 @@ export function ContentPanel({
           <YouTubeEmbed url={passage.youtubeUrl ?? ""} />
         )}
         {viewMode === "text" && (
-          <div className="max-w-[66ch] mx-auto">
+          <div className="reading-column">
             <h3 className="font-serif text-[27px] font-semibold text-foreground mb-5 leading-tight">
               {passage.title}
             </h3>

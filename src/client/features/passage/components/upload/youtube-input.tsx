@@ -5,16 +5,19 @@ import { PlayCircle, Clipboard } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { isValidYouTubeUrl } from "@/shared/passage/youtube-url";
+import { MAX_VIDEO_MINUTES } from "@/shared/plan/plans";
 import { errorText } from "@/client/lib/api/error-message";
 
 interface YouTubeInputProps {
   onSubmit: (url: string) => void;
-  disabled?: boolean;
+  isPending: boolean;
+  /** This link was refused; the button waits for a different one. */
+  isRejected: boolean;
   submitError?: string | null;
   onEdit?: () => void;
 }
 
-export function YouTubeInput({ onSubmit, disabled, submitError, onEdit }: YouTubeInputProps) {
+export function YouTubeInput({ onSubmit, isPending, isRejected, submitError, onEdit }: YouTubeInputProps) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -51,26 +54,29 @@ export function YouTubeInput({ onSubmit, disabled, submitError, onEdit }: YouTub
             type="url"
             placeholder="Nhập URL YouTube"
             value={url}
+            disabled={isPending}
             onChange={(e) => { setUrl(e.target.value); setError(null); onEdit?.(); }}
             className="pl-10 pr-10"
           />
           <button
             type="button"
             onClick={handlePaste}
+            disabled={isPending}
+            aria-label="Dán liên kết"
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
           >
             <Clipboard className="w-4 h-4" />
           </button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Chức năng chỉ hỗ trợ video có phụ đề.
+          Video cần có phụ đề và dài tối đa {MAX_VIDEO_MINUTES} phút.
         </p>
       </div>
       {(error ?? submitError) && (
-        <p className="text-sm text-destructive">{error ?? submitError}</p>
+        <p role="alert" className="text-sm text-destructive">{error ?? submitError}</p>
       )}
-      <Button type="submit" disabled={!isUrlFormatValid || disabled} className="w-full">
-        Thêm
+      <Button type="submit" disabled={!isUrlFormatValid || isPending || isRejected} className="w-full">
+        {isPending ? "Đang kiểm tra video…" : "Thêm"}
       </Button>
     </form>
   );
