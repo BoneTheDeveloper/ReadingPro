@@ -45,7 +45,7 @@ export const PLAN_QUOTAS: Record<PlanTier, Record<MeteredFeature, number>> = {
 /**
  * Passage size per tier, in words (fair across English and Vietnamese, unlike
  * characters). `maxSourceWords` caps what one import may send to the AI —
- * Free fits a long article, Pro a book chapter or an hour of video.
+ * Free fits a long article, Pro a book chapter.
  * `maxTargetWords` caps the rewritten passage the user may ask for.
  */
 export const MIN_SOURCE_WORDS = 50;
@@ -56,6 +56,9 @@ export const PLAN_PASSAGE_LIMITS: Record<PlanTier, { maxSourceWords: number; max
   FREE: { maxSourceWords: 3_000, maxTargetWords: 800 },
   PRO: { maxSourceWords: 12_000, maxTargetWords: 1_500 },
 };
+
+/** A video is limited by its length instead, the same for every tier. */
+export const MAX_VIDEO_MINUTES = 25;
 
 /** Words as the gate counts them: whitespace-separated tokens. */
 export function countWords(text: string): number {

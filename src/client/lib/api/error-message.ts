@@ -1,5 +1,6 @@
 import type { ErrorCode, ErrorReason } from "@/shared/api-error";
 import { isApiError } from "@/client/lib/api/fetch-json";
+import { MAX_VIDEO_MINUTES } from "@/shared/plan/plans";
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -80,7 +81,10 @@ const MESSAGES: Record<ErrorMessageKey, string> = {
   "passage.too_short": "Nguồn quá ngắn: cần ít nhất 50 từ.",
   "passage.too_long": "Nguồn quá dài so với giới hạn của gói hiện tại. Hãy chia nhỏ hoặc nâng cấp Pro.",
   "youtube.url_invalid": "YouTube URL không hợp lệ",
-  "youtube.no_transcript": "Video không có phụ đề",
+  "youtube.video_unavailable": "Không mở được video này. Video có thể đã bị xóa, ở chế độ riêng tư hoặc đang phát trực tiếp.",
+  "youtube.too_long": `Video dài quá ${MAX_VIDEO_MINUTES} phút. Hãy chọn video ngắn hơn.`,
+  "youtube.no_transcript": "Video không có phụ đề. Hãy chọn video khác.",
+  "youtube.fetch_failed": "Tạm thời không lấy được phụ đề. Bạn không bị trừ lượt, hãy thử lại sau.",
   "chat.invalid_request": "Yêu cầu không hợp lệ. Hãy chọn bài đọc và nhập tin nhắn.",
   "text.empty": "Văn bản trống.",
   "file.too_large": "File vượt quá giới hạn 10MB.",

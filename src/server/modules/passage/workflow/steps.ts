@@ -1,16 +1,21 @@
 /**
  * Step functions for passage processing.
  */
-import { preprocessPassage } from "../ingestion/preprocess";
+import { normalizeSource } from "../ingestion/preprocess";
 import { runPassageProcessing } from "../ingestion/generate";
 import { AppError } from "@/server/lib/errors";
 import { completeAiJob, failAiJob, runAiJobStep } from "@/server/modules/ai-job";
 import { failPassageProcessing } from "../passage-repository";
-import type { CreatePassageInput } from "@/shared/passage/schema";
+import type { SourceType } from "@/shared/enums";
+import type { PassageGenerationOptions } from "@/shared/passage/schema";
 
 export interface PassageProcessingInput {
   passageId: string;
-  input: CreatePassageInput;
+  sourceType: SourceType;
+  title: string;
+  /** The raw text to rewrite: what the user gave, or the video's captions. */
+  source: string;
+  options: PassageGenerationOptions;
   userId: string;
   /** Absent on runs started before AI jobs existed. */
   jobId?: string;
@@ -18,10 +23,9 @@ export interface PassageProcessingInput {
 
 export async function preprocessStep(args: PassageProcessingInput) {
   "use step";
-  return runAiJobStep(args.jobId, async () => {
-    const { normalized } = await preprocessPassage(args.input);
-    return { normalized };
-  });
+  return runAiJobStep(args.jobId, async () => ({
+    normalized: normalizeSource(args.sourceType, args.source),
+  }));
 }
 
 export async function aiProcessStep(
@@ -33,8 +37,8 @@ export async function aiProcessStep(
       passageId: args.passageId,
       userId: args.userId,
       normalizedText: args.normalized,
-      userTitle: args.input.title,
-      options: args.input.options,
+      userTitle: args.title,
+      options: args.options,
       jobId: args.jobId,
     });
     await completeAiJob(args.jobId);

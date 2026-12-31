@@ -37,10 +37,9 @@ export function classifyAiError(error: unknown): AiErrorInfo {
 }
 
 /**
- * Failures caused by the user's own input or action, such as a video without a
- * transcript or a passage deleted while it was processing. These keep the
- * quota use; every other failure is ours and gives it back.
+ * Failures caused by the user's own action, such as a passage deleted while it
+ * was processing. These keep the quota use; every other failure is ours and gives it back.
  */
 export function isUserCaused(code: string): boolean {
-  return code.startsWith("youtube.") || code.endsWith(".not_found");
+  return code.endsWith(".not_found");
 }

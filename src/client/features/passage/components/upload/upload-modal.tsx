@@ -52,12 +52,15 @@ function SourceButton({ icon: Icon, label, desc, onClick, disabled }: {
 export function UploadModal({ isOpen, onClose, onClientError }: UploadModalProps) {
   const [activeMode, setActiveMode] = useState<InputMode>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** The server refused this very source, so sending it again cannot work. */
+  const [sourceRejected, setSourceRejected] = useState(false);
   const isPro = useIsPro();
   const [rewriteOptions, setRewriteOptions] = useState(() => passageGenerationOptionsSchema.parse({}));
   const mutation = useCreatePassageMutation();
 
   const submit = (input: CreatePassageInput) => {
     setSubmitError(null);
+    setSourceRejected(false);
     mutation.mutate({ ...input, options: rewriteOptions }, {
       // The mutation writes the new row into the list cache itself, so the
       // modal only has to get out of the way.
@@ -67,10 +70,13 @@ export function UploadModal({ isOpen, onClose, onClientError }: UploadModalProps
       onError: (err) => {
         // A 400 means the source itself is unusable (no subtitles, too short or
         // too long for the plan) — the user fixes that with another source, so
-        // keep the modal open with the message. Anything else is a real
-        // failure: hand it to the workspace and close.
-        if (isApiError(err) && err.status === 400) {
+        // keep the modal open with the message. Captions that could not be
+        // fetched keep it open too, with the link still there to try again.
+        // Anything else is a real failure: hand it to the workspace and close.
+        const canRetry = isApiError(err) && err.reason === "youtube.fetch_failed";
+        if (canRetry || (isApiError(err) && err.status === 400)) {
           setSubmitError(getErrorMessage(err));
+          setSourceRejected(!canRetry);
           return;
         }
         onClientError?.(errorText("upload.failed"), getErrorMessage(err));
@@ -109,11 +115,12 @@ export function UploadModal({ isOpen, onClose, onClientError }: UploadModalProps
     submit({ sourceType: "YOUTUBE", title: "YouTube Video", youtubeUrl: url });
   };
 
-  const handleBack = () => { setActiveMode(null); setSubmitError(null); };
-  const handleClose = () => { setActiveMode(null); setSubmitError(null); onClose(); };
+  const handleBack = () => { setActiveMode(null); setSubmitError(null); setSourceRejected(false); };
+  const handleClose = () => { handleBack(); onClose(); };
   const handleModeChange = (next: InputMode) => {
     setActiveMode(next);
     setSubmitError(null);
+    setSourceRejected(false);
   };
 
   return (
@@ -162,9 +169,13 @@ export function UploadModal({ isOpen, onClose, onClientError }: UploadModalProps
               </Button>
               <YouTubeInput
                 onSubmit={handleYouTubeSubmit}
-                disabled={mutation.isPending}
+                isPending={mutation.isPending}
+                isRejected={sourceRejected}
                 submitError={submitError}
-                onEdit={() => setSubmitError(null)}
+                onEdit={() => {
+                  setSubmitError(null);
+                  setSourceRejected(false);
+                }}
               />
             </div>
           )}

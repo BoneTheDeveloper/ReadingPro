@@ -60,7 +60,7 @@ Scenario: Work that fails on our side
 
 - A use is counted **before** the work runs, in one atomic step, so parallel requests cannot
   pass the limit. Because a model call may still fail, the failure path gives the use back
-  (`refundQuota`); today the AI review quiz does this.
+  (`refundQuota`).
 - A limit of 0 means "not part of the tier", which is how Pro-only features are expressed
   without a second flag.
 - Passage size (words per import, words per rewrite) is also a tier limit, in

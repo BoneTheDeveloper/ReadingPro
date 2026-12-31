@@ -8,7 +8,7 @@ export async function passageProcessingWorkflow(args: PassageProcessingInput) {
   "use workflow";
 
   try {
-    // Step 1: Preprocess (text extraction + normalization)
+    // Step 1: Preprocess (source cleaning + normalization)
     const { normalized } = await preprocessStep(args);
 
     // Step 2: Run AI processing (metadata + content)

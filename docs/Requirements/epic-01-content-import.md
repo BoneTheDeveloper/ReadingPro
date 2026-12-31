@@ -55,7 +55,7 @@ Scenario: Unsupported or oversized file
 ## US-03 · Import from a YouTube link
 
 
-Usser to import a YouTube link, 
+User import a YouTube link; its captions become the source of a study passage.
 
 **Acceptance criteria**
 
@@ -68,8 +68,26 @@ Scenario: Import a transcribable video
 Scenario: Video has no usable transcript
   Given the linked video has no available transcript
   When I submit
-  Then the system explains the import failed and suggests another source
+  Then the system says the video has no captions, and the import is not counted
+
+Scenario: Video is too long
+  Given the linked video is longer than the limit
+  When I submit
+  Then the system rejects it before fetching anything, and the import is not counted
+
+Scenario: Captions cannot be fetched right now
+  Given the caption service fails
+  When I submit
+  Then the system asks me to try again, keeps my link, and the import is not counted
 ```
+
+- A video may be up to 25 minutes on every plan (`MAX_VIDEO_MINUTES` in
+  `src/shared/plan/plans.ts`). The YouTube Data API gives the length; it is free, so this
+  check runs before an import or a caption credit is spent.
+- Supadata fetches the captions, manual or automatic, because YouTube blocks caption requests
+  from Vercel. English captions come first, otherwise the video's first language.
+- An import is counted only when the captions can be used. It is taken before the caption
+  request, so a user with none left cannot cause one, and given back on any failure.
 
 - Transcription is the import path (chosen for cost efficiency over re-processing audio).
 - Every import passes through a refinement stage before it is stored, so a passage
@@ -88,6 +106,7 @@ Scenario: Video has no usable transcript
   (A1–A2, B1–B2 or C1–C2), because the rating is not exact enough for one level. When the
   rating fails, the passage is saved without a badge. Passages made before this change show
   the band of the level the learner had asked for.
-- Every source must be 50 words up to the plan's maximum (Free 3,000, Pro 12,000 words).
+- Every source must have at least 50 words. Text and PDF also have a maximum per plan (Free
+  3,000, Pro 12,000 words); a video is limited by its length instead.
   The server checks this before spending quota; the client checks it first for a precise
   message. Limits live in `PLAN_PASSAGE_LIMITS` in `src/shared/plan/plans.ts`.
